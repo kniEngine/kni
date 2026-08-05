@@ -23,7 +23,7 @@ namespace Microsoft.Xna.Platform.Graphics
 
         internal void GetModeSwitchedSize(out int width, out int height)
         {
-            var mode = new Sdl.Display.Mode
+            Sdl.Display.Mode mode = new Sdl.Display.Mode
             {
                 Width = PresentationParameters.BackBufferWidth,
                 Height = PresentationParameters.BackBufferHeight,

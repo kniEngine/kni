@@ -2,6 +2,8 @@
 // This file is subject to the terms and conditions defined in
 // file 'LICENSE.txt', which is part of this source code package.
 
+// Copyright (C)2026 Nick Kastellanos
+
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -103,12 +105,24 @@ internal partial class Sdl
         public d_sdl_getglobalmousestate GetGlobalState;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate uint d_sdl3_getglobalmousestate(out float x, out float y);
+        private d_sdl3_getglobalmousestate SDL3_GetGlobalState;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate Button d_sdl_getmousestate(out int x, out int y);
         public d_sdl_getmousestate GetState;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate uint d_sdl3_getmousestate(out float x, out float y);
+        private d_sdl3_getmousestate SDL3_GetState;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate Button d_sdl_getrelativemousestate(out int x, out int y);
         public d_sdl_getrelativemousestate GetRelativeState;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate uint d_sdl3_getrelativemousestate(out float x, out float y);
+        private d_sdl3_getrelativemousestate SDL3_GetRelativeState;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void d_sdl_setcursor(IntPtr cursor);
@@ -119,20 +133,120 @@ internal partial class Sdl
         public d_sdl_showcursor ShowCursor;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void d_sdl3_showcursor();
+        private d_sdl3_showcursor SDL3_ShowCursor;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void d_sdl3_hidecursor();
+        private d_sdl3_hidecursor SDL3_HideCursor;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate bool d_sdl3_cursorvisible();
+        private d_sdl3_cursorvisible SDL3_CursorVisible;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void d_sdl_warpmouseinwindow(IntPtr window, int x, int y);
         public d_sdl_warpmouseinwindow WarpInWindow;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void d_sdl3_warpmouseinwindow(IntPtr window, float x, float y);
+        private d_sdl3_warpmouseinwindow SDL3_WarpInWindow;
+
+        private Button GetGlobalStateSdl3(out int x, out int y)
+        {
+            if (SDL3_GetGlobalState == null)
+            {
+                x = 0;
+                y = 0;
+                return 0;
+            }
+
+            float fx, fy;
+            uint state = SDL3_GetGlobalState(out fx, out fy);
+            x = (int)fx;
+            y = (int)fy;
+            return (Button)state;
+        }
+
+        private Button GetStateSdl3(out int x, out int y)
+        {
+            if (SDL3_GetState == null)
+            {
+                x = 0;
+                y = 0;
+                return 0;
+            }
+
+            float fx, fy;
+            uint state = SDL3_GetState(out fx, out fy);
+            x = (int)fx;
+            y = (int)fy;
+            return (Button)state;
+        }
+
+        private Button GetRelativeStateSdl3(out int x, out int y)
+        {
+            if (SDL3_GetRelativeState == null)
+            {
+                x = 0;
+                y = 0;
+                return 0;
+            }
+
+            float fx, fy;
+            uint state = SDL3_GetRelativeState(out fx, out fy);
+            x = (int)fx;
+            y = (int)fy;
+            return (Button)state;
+        }
+
+        private int ShowCursorSdl3(int toggle)
+        {
+            if (toggle > 0)
+            {
+                if (SDL3_ShowCursor != null)
+                    SDL3_ShowCursor();
+            }
+            else if (toggle == 0)
+            {
+                if (SDL3_HideCursor != null)
+                    SDL3_HideCursor();
+            }
+
+            if (SDL3_CursorVisible == null)
+                return 1;
+
+            return SDL3_CursorVisible() ? 1 : 0;
+        }
+
+        private void WarpInWindowSdl3(IntPtr window, int x, int y)
+        {
+            if (SDL3_WarpInWindow != null)
+                SDL3_WarpInWindow(window, x, y);
+        }
 
         private void LoadEntryPoints(IntPtr library)
         {
             SDL_CreateColorCursor = FuncLoader.LoadFunctionOrNull<d_sdl_createcolorcursor>(library, "SDL_CreateColorCursor");
             SDL_CreateSystemCursor = FuncLoader.LoadFunctionOrNull<d_sdl_createsystemcursor>(library, "SDL_CreateSystemCursor");
-            FreeCursor = FuncLoader.LoadFunctionOrNull<d_sdl_freecursor>(library, "SDL_FreeCursor");
-            GetGlobalState = FuncLoader.LoadFunctionOrNull<d_sdl_getglobalmousestate>(library, "SDL_GetGlobalMouseState");
-            GetState = FuncLoader.LoadFunctionOrNull<d_sdl_getmousestate>(library, "SDL_GetMouseState");
-            GetRelativeState = FuncLoader.LoadFunctionOrNull<d_sdl_getrelativemousestate>(library, "SDL_GetRelativeMouseState");
+            FreeCursor = FuncLoader.LoadFunctionOrNull<d_sdl_freecursor>(library, "SDL_DestroyCursor");
+
+            SDL3_GetGlobalState = FuncLoader.LoadFunctionOrNull<d_sdl3_getglobalmousestate>(library, "SDL_GetGlobalMouseState");
+            SDL3_GetState = FuncLoader.LoadFunctionOrNull<d_sdl3_getmousestate>(library, "SDL_GetMouseState");
+            SDL3_GetRelativeState = FuncLoader.LoadFunctionOrNull<d_sdl3_getrelativemousestate>(library, "SDL_GetRelativeMouseState");
+
+            GetGlobalState = GetGlobalStateSdl3;
+            GetState = GetStateSdl3;
+            GetRelativeState = GetRelativeStateSdl3;
+
             SetCursor = FuncLoader.LoadFunctionOrNull<d_sdl_setcursor>(library, "SDL_SetCursor");
-            ShowCursor = FuncLoader.LoadFunctionOrNull<d_sdl_showcursor>(library, "SDL_ShowCursor");
-            WarpInWindow = FuncLoader.LoadFunctionOrNull<d_sdl_warpmouseinwindow>(library, "SDL_WarpMouseInWindow");
+            SDL3_ShowCursor = FuncLoader.LoadFunctionOrNull<d_sdl3_showcursor>(library, "SDL_ShowCursor");
+            SDL3_HideCursor = FuncLoader.LoadFunctionOrNull<d_sdl3_hidecursor>(library, "SDL_HideCursor");
+            SDL3_CursorVisible = FuncLoader.LoadFunctionOrNull<d_sdl3_cursorvisible>(library, "SDL_CursorVisible");
+            ShowCursor = ShowCursorSdl3;
+
+            SDL3_WarpInWindow = FuncLoader.LoadFunctionOrNull<d_sdl3_warpmouseinwindow>(library, "SDL_WarpMouseInWindow");
+            WarpInWindow = WarpInWindowSdl3;
         }
     }
 }

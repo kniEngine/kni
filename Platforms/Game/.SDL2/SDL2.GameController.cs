@@ -2,6 +2,8 @@
 // This file is subject to the terms and conditions defined in
 // file 'LICENSE.txt', which is part of this source code package.
 
+// Copyright (C)2026 Nick Kastellanos
+
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -75,6 +77,37 @@ internal partial class Sdl
         private delegate IntPtr d_sdl_joystickfrominstanceid(int joyid);
         private d_sdl_joystickfrominstanceid SDL_GameControllerFromInstanceID;
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate bool d_sdl3_gamecontrollerrumble(IntPtr gamecontroller, ushort left, ushort right, uint duration);
+        private d_sdl3_gamecontrollerrumble SDL3_GameControllerRumble;
+        private d_sdl3_gamecontrollerrumble SDL3_GameControllerRumbleTriggers;
+
+        private int GameControllerRumbleSdl3(IntPtr gamecontroller, ushort left, ushort right, uint duration)
+        {
+            if (SDL3_GameControllerRumble == null)
+                return -1;
+
+            return SDL3_GameControllerRumble(gamecontroller, left, right, duration) ? 0 : -1;
+        }
+
+        private int GameControllerRumbleTriggersSdl3(IntPtr gamecontroller, ushort left, ushort right, uint duration)
+        {
+            if (SDL3_GameControllerRumbleTriggers == null)
+                return -1;
+
+            return SDL3_GameControllerRumbleTriggers(gamecontroller, left, right, duration) ? 0 : -1;
+        }
+
+        private byte HasRumbleSdl3(IntPtr gamecontroller)
+        {
+            return (byte)(SDL3_GameControllerRumble != null ? 1 : 0);
+        }
+
+        private byte HasRumbleTriggersSdl3(IntPtr gamecontroller)
+        {
+            return (byte)(SDL3_GameControllerRumbleTriggers != null ? 1 : 0);
+        }
+
         public IntPtr FromInstanceID(int joyid)
         {
             IntPtr pointer = SDL_GameControllerFromInstanceID(joyid);
@@ -104,6 +137,20 @@ internal partial class Sdl
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate byte d_sdl_isgamecontroller(int joystickIndex);
         public d_sdl_isgamecontroller IsGameController;
+        private d_sdl_isgamecontroller SDL3_IsGameController;
+
+        private int GetJoystickIdForGamepadIndex(int joystickIndex)
+        {
+            return unchecked((int)_sdl.JOYSTICK.GetJoystickIdByIndex(joystickIndex));
+        }
+
+        private byte IsGameControllerSdl3(int joystickIndex)
+        {
+            if (SDL3_IsGameController == null)
+                return 0;
+
+            return SDL3_IsGameController(GetJoystickIdForGamepadIndex(joystickIndex));
+        }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate IntPtr d_sdl_gamecontrollermapping(IntPtr gamecontroller);
@@ -115,6 +162,7 @@ internal partial class Sdl
 
         public IntPtr Open(int joystickIndex)
         {
+            joystickIndex = GetJoystickIdForGamepadIndex(joystickIndex);
             IntPtr pointer = SDL_GameControllerOpen(joystickIndex);
             _sdl.GetError(pointer);
             return pointer;
@@ -146,22 +194,27 @@ internal partial class Sdl
 
         private void LoadEntryPoints(IntPtr library)
         {            
-            AddMapping = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleraddmapping>(library, "SDL_GameControllerAddMapping");
-            AddMappingFromRw = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleraddmappingsfromrw>(library, "SDL_GameControllerAddMappingsFromRW");
-            Close = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerclose>(library, "SDL_GameControllerClose");
-            SDL_GameControllerFromInstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickfrominstanceid>(library, "SDL_JoystickFromInstanceID");
-            GetAxis = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetaxis>(library, "SDL_GameControllerGetAxis");
-            GetButton = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetbutton>(library, "SDL_GameControllerGetButton");
-            SDL_GameControllerGetJoystick = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetjoystick>(library, "SDL_GameControllerGetJoystick");
-            IsGameController = FuncLoader.LoadFunctionOrNull<d_sdl_isgamecontroller>(library, "SDL_IsGameController");
-            SDL_GameControllerMapping = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollermapping>(library, "SDL_GameControllerMapping");
-            SDL_GameControllerOpen = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleropen>(library, "SDL_GameControllerOpen");
-            SDL_GameControllerName = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollername>(library, "SDL_GameControllerName");
-            Rumble = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerrumble>(library, "SDL_GameControllerRumble");
-            RumbleTriggers = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerrumble>(library, "SDL_GameControllerRumbleTriggers");
-            HasRumble = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerhasrumble>(library, "SDL_GameControllerHasRumble");
-            HasRumbleTriggers = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerhasrumble>(library, "SDL_GameControllerHasRumbleTriggers");
-            GameControllerUpdate = FuncLoader.LoadFunctionOrNull<d_sdl_GameControllerUpdate>(library, "SDL_GameControllerUpdate");
+            AddMapping = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleraddmapping>(library, "SDL_AddGamepadMapping");
+            AddMappingFromRw = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleraddmappingsfromrw>(library, "SDL_AddGamepadMappingsFromIO");
+            Close = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerclose>(library, "SDL_CloseGamepad");
+            SDL_GameControllerFromInstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickfrominstanceid>(library, "SDL_GetGamepadFromID");
+            GetAxis = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetaxis>(library, "SDL_GetGamepadAxis");
+            GetButton = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetbutton>(library, "SDL_GetGamepadButton");
+            SDL_GameControllerGetJoystick = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetjoystick>(library, "SDL_GetGamepadJoystick");
+            SDL3_IsGameController = FuncLoader.LoadFunctionOrNull<d_sdl_isgamecontroller>(library, "SDL_IsGamepad");
+            IsGameController = IsGameControllerSdl3;
+            SDL_GameControllerMapping = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollermapping>(library, "SDL_GetGamepadMapping");
+            SDL_GameControllerOpen = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleropen>(library, "SDL_OpenGamepad");
+            SDL_GameControllerName = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollername>(library, "SDL_GetGamepadName");
+
+            SDL3_GameControllerRumble = FuncLoader.LoadFunctionOrNull<d_sdl3_gamecontrollerrumble>(library, "SDL_RumbleGamepad");
+            SDL3_GameControllerRumbleTriggers = FuncLoader.LoadFunctionOrNull<d_sdl3_gamecontrollerrumble>(library, "SDL_RumbleGamepadTriggers");
+            Rumble = GameControllerRumbleSdl3;
+            RumbleTriggers = GameControllerRumbleTriggersSdl3;
+
+            HasRumble = HasRumbleSdl3;
+            HasRumbleTriggers = HasRumbleTriggersSdl3;
+            GameControllerUpdate = FuncLoader.LoadFunctionOrNull<d_sdl_GameControllerUpdate>(library, "SDL_UpdateGamepads");
         }
     }
 }

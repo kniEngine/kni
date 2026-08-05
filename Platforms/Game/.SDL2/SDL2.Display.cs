@@ -2,6 +2,8 @@
 // This file is subject to the terms and conditions defined in
 // file 'LICENSE.txt', which is part of this source code package.
 
+// Copyright (C)2026 Nick Kastellanos
+
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -14,12 +16,17 @@ internal partial class Sdl
         private Sdl _sdl;
 
         [DebuggerDisplay("{Width}x{Height} @{RefreshRate}Hz, Format:{Format}")]
+        [StructLayout(LayoutKind.Sequential)]
         public struct Mode
         {
+            public uint DisplayId;
             public uint Format;
             public int Width;
             public int Height;
-            public int RefreshRate;
+            public float PixelDensity;
+            public float RefreshRate;
+            public int RefreshRateNumerator;
+            public int RefreshRateDenominator;
             public IntPtr DriverData;
         }
 
@@ -29,88 +36,154 @@ internal partial class Sdl
             LoadEntryPoints(library);
         }
 
+        private uint GetDisplayIdByIndex(int displayIndex)
+        {
+            int count;
+            IntPtr displays = SDL_GetDisplays(out count);
+            if (displays == IntPtr.Zero || displayIndex < 0 || displayIndex >= count)
+            {
+                if (displays != IntPtr.Zero)
+                    _sdl.SDL_Free(displays);
+                return 0;
+            }
+
+            uint id = unchecked((uint)Marshal.ReadInt32(displays, displayIndex * sizeof(uint)));
+            _sdl.SDL_Free(displays);
+            return id;
+        }
+
+        private int GetDisplayIndexById(uint displayId)
+        {
+            int count;
+            IntPtr displays = SDL_GetDisplays(out count);
+            if (displays == IntPtr.Zero)
+                return 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                uint id = unchecked((uint)Marshal.ReadInt32(displays, i * sizeof(uint)));
+                if (id == displayId)
+                {
+                    _sdl.SDL_Free(displays);
+                    return i;
+                }
+            }
+
+            _sdl.SDL_Free(displays);
+            return 0;
+        }
+
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getdisplaybounds(int displayIndex, out Rectangle rect);
+        private delegate IntPtr d_sdl_getdisplays(out int count);
+        private d_sdl_getdisplays SDL_GetDisplays;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int d_sdl_getdisplaybounds(uint displayId, out Rectangle rect);
         private d_sdl_getdisplaybounds SDL_GetDisplayBounds;
 
         public void GetBounds(int displayIndex, out Rectangle rect)
         {
-            int res = SDL_GetDisplayBounds(displayIndex, out rect);
+            int res = SDL_GetDisplayBounds(GetDisplayIdByIndex(displayIndex), out rect);
             _sdl.GetError(res);
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getcurrentdisplaymode(int displayIndex, out Mode mode);
+        private delegate IntPtr d_sdl_getcurrentdisplaymode(uint displayId);
         private d_sdl_getcurrentdisplaymode SDL_GetCurrentDisplayMode;
 
         public void GetCurrentDisplayMode(int displayIndex, out Mode mode)
         {
-            int res = SDL_GetCurrentDisplayMode(displayIndex, out mode);
-            _sdl.GetError(res);
+            IntPtr pointer = SDL_GetCurrentDisplayMode(GetDisplayIdByIndex(displayIndex));
+            _sdl.GetError(pointer);
+
+            if (pointer == IntPtr.Zero)
+            {
+                mode = default(Mode);
+                return;
+            }
+
+            mode = (Mode)Marshal.PtrToStructure(pointer, typeof(Mode));
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getdisplaymode(int displayIndex, int modeIndex, out Mode mode);
-        private d_sdl_getdisplaymode SDL_GetDisplayMode;
+        private delegate IntPtr d_sdl_getfullscreendisplaymodes(uint displayId, out int count);
+        private d_sdl_getfullscreendisplaymodes SDL_GetFullscreenDisplayModes;
 
         public void GetDisplayMode(int displayIndex, int modeIndex, out Mode mode)
         {
-            int res = SDL_GetDisplayMode(displayIndex, modeIndex, out mode);
-            _sdl.GetError(res);
+            int count;
+            IntPtr modes = SDL_GetFullscreenDisplayModes(GetDisplayIdByIndex(displayIndex), out count);
+            _sdl.GetError(modes);
+
+            if (modes == IntPtr.Zero || modeIndex < 0 || modeIndex >= count)
+            {
+                if (modes != IntPtr.Zero)
+                    _sdl.SDL_Free(modes);
+                mode = default(Mode);
+                return;
+            }
+
+            IntPtr modePtr = Marshal.ReadIntPtr(modes, modeIndex * IntPtr.Size);
+            mode = (Mode)Marshal.PtrToStructure(modePtr, typeof(Mode));
+            _sdl.SDL_Free(modes);
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getclosestdisplaymode(int displayIndex, Mode mode, out Mode closest);
+        private delegate bool d_sdl_getclosestdisplaymode(uint displayId, ref Mode mode, out Mode closest);
         private d_sdl_getclosestdisplaymode SDL_GetClosestDisplayMode;
 
         public void GetClosestDisplayMode(int displayIndex, Mode mode, out Mode closest)
         {
-            int res = SDL_GetClosestDisplayMode(displayIndex, mode, out closest);
-            _sdl.GetError(res);
+            Mode sdl3Mode = (mode);
+            Mode sdl3Closest;
+
+            bool res = SDL_GetClosestDisplayMode(GetDisplayIdByIndex(displayIndex), ref sdl3Mode, out sdl3Closest);
+            if (!res)
+                _sdl.GetError(-1);
+
+            closest = sdl3Closest;
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate IntPtr d_sdl_getdisplayname(int index);
+        private delegate IntPtr d_sdl_getdisplayname(uint displayId);
         private d_sdl_getdisplayname SDL_GetDisplayName;
 
         public string GetDisplayName(int index)
         {
-            IntPtr pointer = SDL_GetDisplayName(index);
+            IntPtr pointer = SDL_GetDisplayName(GetDisplayIdByIndex(index));
             _sdl.GetError(pointer);
             return InteropHelpers.Utf8ToString(pointer);
         }
 
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getnumdisplaymodes(int displayIndex);
-        private d_sdl_getnumdisplaymodes SDL_GetNumDisplayModes;
-
         public int GetNumDisplayModes(int displayIndex)
         {
-            int res = SDL_GetNumDisplayModes(displayIndex);
-            _sdl.GetError(res);
-            return res;
+            int count;
+            IntPtr modes = SDL_GetFullscreenDisplayModes(GetDisplayIdByIndex(displayIndex), out count);
+            _sdl.GetError(modes);
+            if (modes != IntPtr.Zero)
+                _sdl.SDL_Free(modes);
+            return count;
         }
-
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getnumvideodisplays();
-        private d_sdl_getnumvideodisplays SDL_GetNumVideoDisplays;
 
         public int GetNumVideoDisplays()
         {
-            int res = SDL_GetNumVideoDisplays();
-            _sdl.GetError(res);
-            return res;
+            int count;
+            IntPtr displays = SDL_GetDisplays(out count);
+            _sdl.GetError(displays);
+            if (displays != IntPtr.Zero)
+                _sdl.SDL_Free(displays);
+            return count;
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getwindowdisplayindex(IntPtr window);
+        private delegate uint d_sdl_getwindowdisplayindex(IntPtr window);
         private d_sdl_getwindowdisplayindex SDL_GetWindowDisplayIndex;
 
         public int GetWindowDisplayIndex(IntPtr window)
         {
-            int res = SDL_GetWindowDisplayIndex(window);
-            _sdl.GetError(res);
-            return res;
+            uint res = SDL_GetWindowDisplayIndex(window);
+            _sdl.GetError(unchecked((int)res));
+            return GetDisplayIndexById(res);
         }
 
         internal bool TryFindDisplay(int x, int y, out int displayIndex)
@@ -134,14 +207,13 @@ internal partial class Sdl
 
         private void LoadEntryPoints(IntPtr library)
         {
+            SDL_GetDisplays = FuncLoader.LoadFunctionOrNull<d_sdl_getdisplays>(library, "SDL_GetDisplays");
             SDL_GetDisplayBounds = FuncLoader.LoadFunctionOrNull<d_sdl_getdisplaybounds>(library, "SDL_GetDisplayBounds");
             SDL_GetCurrentDisplayMode = FuncLoader.LoadFunctionOrNull<d_sdl_getcurrentdisplaymode>(library, "SDL_GetCurrentDisplayMode");
-            SDL_GetDisplayMode = FuncLoader.LoadFunctionOrNull<d_sdl_getdisplaymode>(library, "SDL_GetDisplayMode");
-            SDL_GetClosestDisplayMode = FuncLoader.LoadFunctionOrNull<d_sdl_getclosestdisplaymode>(library, "SDL_GetClosestDisplayMode");
+            SDL_GetFullscreenDisplayModes = FuncLoader.LoadFunctionOrNull<d_sdl_getfullscreendisplaymodes>(library, "SDL_GetFullscreenDisplayModes");
+            SDL_GetClosestDisplayMode = FuncLoader.LoadFunctionOrNull<d_sdl_getclosestdisplaymode>(library, "SDL_GetClosestFullscreenDisplayMode");
             SDL_GetDisplayName = FuncLoader.LoadFunctionOrNull<d_sdl_getdisplayname>(library, "SDL_GetDisplayName");
-            SDL_GetNumDisplayModes = FuncLoader.LoadFunctionOrNull<d_sdl_getnumdisplaymodes>(library, "SDL_GetNumDisplayModes");
-            SDL_GetNumVideoDisplays = FuncLoader.LoadFunctionOrNull<d_sdl_getnumvideodisplays>(library, "SDL_GetNumVideoDisplays");
-            SDL_GetWindowDisplayIndex = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowdisplayindex>(library, "SDL_GetWindowDisplayIndex");
+            SDL_GetWindowDisplayIndex = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowdisplayindex>(library, "SDL_GetDisplayForWindow");
         }
     }
 }

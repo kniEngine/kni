@@ -2,6 +2,8 @@
 // This file is subject to the terms and conditions defined in
 // file 'LICENSE.txt', which is part of this source code package.
 
+// Copyright (C)2026 Nick Kastellanos
+
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -45,6 +47,25 @@ internal partial class Sdl
         private delegate IntPtr d_sdl_joystickfrominstanceid(int joyid);
         private d_sdl_joystickfrominstanceid SDL_JoystickFromInstanceID;
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr d_sdl_getjoysticks(out int count);
+        private d_sdl_getjoysticks SDL_GetJoysticks;
+
+        internal uint GetJoystickIdByIndex(int deviceIndex)
+        {
+            if (SDL_GetJoysticks == null)
+                return unchecked((uint)deviceIndex);
+
+            int count;
+            IntPtr ids = SDL_GetJoysticks(out count);
+            if (ids == IntPtr.Zero || deviceIndex < 0 || deviceIndex >= count)
+                return 0;
+
+            uint joystickId = unchecked((uint)Marshal.ReadInt32(ids, deviceIndex * sizeof(uint)));
+            _sdl.SDL_Free(ids);
+            return joystickId;
+        }
+
         public IntPtr FromInstanceID(int joyid)
         {
             IntPtr pointer = SDL_JoystickFromInstanceID(joyid);
@@ -87,6 +108,8 @@ internal partial class Sdl
 
         public IntPtr Open(int deviceIndex)
         {
+            deviceIndex = unchecked((int)GetJoystickIdByIndex(deviceIndex));
+
             IntPtr pointer = SDL_JoystickOpen(deviceIndex);
             _sdl.GetError(pointer);
             return pointer;
@@ -125,15 +148,16 @@ internal partial class Sdl
             return res;
         }
 
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_numjoysticks();
-        private d_sdl_numjoysticks SDL_NumJoysticks;
-
         public int NumJoysticks()
         {
-            int res = SDL_NumJoysticks();
-            _sdl.GetError(res);
-            return res;
+            if (SDL_GetJoysticks == null)
+                return 0;
+
+            int count;
+            IntPtr ids = SDL_GetJoysticks(out count);
+            if (ids != IntPtr.Zero)
+                _sdl.SDL_Free(ids);
+            return count;
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -142,20 +166,20 @@ internal partial class Sdl
 
         private void LoadEntryPoints(IntPtr library)
         {
-            Close = FuncLoader.LoadFunctionOrNull<d_sdl_joystickclose>(library, "SDL_JoystickClose");
-            SDL_JoystickFromInstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickfrominstanceid>(library, "SDL_JoystickFromInstanceID");
-            GetAxis = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetaxis>(library, "SDL_JoystickGetAxis");
-            GetButton = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetbutton>(library, "SDL_JoystickGetButton");
-            JoystickName = FuncLoader.LoadFunctionOrNull<d_sdl_joystickname>(library, "SDL_JoystickName");
-            GetGUID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetguid>(library, "SDL_JoystickGetGUID");
-            GetHat = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgethat>(library, "SDL_JoystickGetHat");
-            InstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickinstanceid>(library, "SDL_JoystickInstanceID");
-            SDL_JoystickOpen = FuncLoader.LoadFunctionOrNull<d_sdl_joystickopen>(library, "SDL_JoystickOpen");
-            SDL_JoystickNumAxes = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumaxes>(library, "SDL_JoystickNumAxes");
-            SDL_JoystickNumButtons = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumbuttons>(library, "SDL_JoystickNumButtons");
-            SDL_JoystickNumHats = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumhats>(library, "SDL_JoystickNumHats");
-            SDL_NumJoysticks = FuncLoader.LoadFunctionOrNull<d_sdl_numjoysticks>(library, "SDL_NumJoysticks");
-            JoystickUpdate = FuncLoader.LoadFunctionOrNull<d_sdl_JoystickUpdate>(library, "SDL_JoystickUpdate");
+            Close = FuncLoader.LoadFunctionOrNull<d_sdl_joystickclose>(library, "SDL_CloseJoystick");
+            SDL_JoystickFromInstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickfrominstanceid>(library, "SDL_GetJoystickFromID");
+            GetAxis = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetaxis>(library, "SDL_GetJoystickAxis");
+            GetButton = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetbutton>(library, "SDL_GetJoystickButton");
+            JoystickName = FuncLoader.LoadFunctionOrNull<d_sdl_joystickname>(library, "SDL_GetJoystickName");
+            GetGUID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetguid>(library, "SDL_GetJoystickGUID");
+            GetHat = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgethat>(library, "SDL_GetJoystickHat");
+            InstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickinstanceid>(library, "SDL_GetJoystickID");
+            SDL_JoystickOpen = FuncLoader.LoadFunctionOrNull<d_sdl_joystickopen>(library, "SDL_OpenJoystick");
+            SDL_JoystickNumAxes = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumaxes>(library, "SDL_GetNumJoystickAxes");
+            SDL_JoystickNumButtons = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumbuttons>(library, "SDL_GetNumJoystickButtons");
+            SDL_JoystickNumHats = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumhats>(library, "SDL_GetNumJoystickHats");
+            SDL_GetJoysticks = FuncLoader.LoadFunctionOrNull<d_sdl_getjoysticks>(library, "SDL_GetJoysticks");
+            JoystickUpdate = FuncLoader.LoadFunctionOrNull<d_sdl_JoystickUpdate>(library, "SDL_UpdateJoysticks");
         }
     }
 }

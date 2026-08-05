@@ -44,7 +44,10 @@ internal partial class Sdl
         NativeLibrary = GetNativeLibrary();
         LoadEntryPoints(NativeLibrary);
 
-        GetVersion(out version);
+        if (SDL_GetVersion != null)
+            version = UnpackVersion(SDL_GetVersion());
+        else
+            version = new Version(3, 0, 0);
 
         WINDOW = new Window(this, NativeLibrary);
         DISPLAY = new Display(this, NativeLibrary);
@@ -60,13 +63,21 @@ internal partial class Sdl
     private IntPtr GetNativeLibrary()
     {
         if (CurrentPlatform.OS == OS.Windows)
-            return FuncLoader.LoadLibraryExt("SDL2.dll");
+            return FuncLoader.LoadLibraryExt("SDL3.dll");
         else if (CurrentPlatform.OS == OS.Linux)
-            return FuncLoader.LoadLibraryExt("libSDL2-2.0.so.0");
+            return FuncLoader.LoadLibraryExt("libSDL3.so.0");
         else if (CurrentPlatform.OS == OS.MacOSX)
-            return FuncLoader.LoadLibraryExt("libSDL2.dylib");
+            return FuncLoader.LoadLibraryExt("libSDL3.0.dylib");
         else
-            return FuncLoader.LoadLibraryExt("sdl2");
+            return FuncLoader.LoadLibraryExt("sdl3");
+    }
+
+    private static Version UnpackVersion(int packedVersion)
+    {
+        byte major = (byte)((packedVersion >> 24) & 0xFF);
+        byte minor = (byte)((packedVersion >> 16) & 0xFF);
+        byte patch = (byte)((packedVersion >> 8) & 0xFF);
+        return new Version(major, minor, patch);
     }
 
 
@@ -277,6 +288,10 @@ internal partial class Sdl
     public d_sdl_getversion GetVersion;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int d_sdl_getversionnumber();
+    private d_sdl_getversionnumber SDL_GetVersion;
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate int d_sdl_pollevent([Out] out Event _event);
     public d_sdl_pollevent PollEvent;
 
@@ -378,16 +393,16 @@ internal partial class Sdl
         WasInit = FuncLoader.LoadFunctionOrNull<d_sdl_init>(library, "SDL_WasInit");
         Quit = FuncLoader.LoadFunctionOrNull<d_sdl_quit>(library, "SDL_Quit");
         DisableScreenSaver = FuncLoader.LoadFunctionOrNull<d_sdl_disablescreensaver>(library, "SDL_DisableScreenSaver");
-        GetVersion = FuncLoader.LoadFunctionOrNull<d_sdl_getversion>(library, "SDL_GetVersion");
+        SDL_GetVersion = FuncLoader.LoadFunctionOrNull<d_sdl_getversionnumber>(library, "SDL_GetVersion");
         PollEvent = FuncLoader.LoadFunctionOrNull<d_sdl_pollevent>(library, "SDL_PollEvent");
         PumpEvents = FuncLoader.LoadFunctionOrNull<d_sdl_pumpevents>(library, "SDL_PumpEvents");
         SDL_CreateRGBSurfaceFrom = FuncLoader.LoadFunctionOrNull<d_sdl_creatergbsurfacefrom>(library, "SDL_CreateRGBSurfaceFrom");
-        FreeSurface = FuncLoader.LoadFunctionOrNull<d_sdl_freesurface>(library, "SDL_FreeSurface");
+        FreeSurface = FuncLoader.LoadFunctionOrNull<d_sdl_freesurface>(library, "SDL_DestroySurface");
         SDL_GetError = FuncLoader.LoadFunctionOrNull<d_sdl_geterror>(library, "SDL_GetError");
         ClearError = FuncLoader.LoadFunctionOrNull<d_sdl_clearerror>(library, "SDL_ClearError");
         SDL_GetHint = FuncLoader.LoadFunctionOrNull<d_sdl_gethint>(library, "SDL_GetHint");
-        SDL_LoadBMP_RW = FuncLoader.LoadFunctionOrNull<d_sdl_loadbmp_rw>(library, "SDL_LoadBMP_RW");
-        SDL_RWFromMem = FuncLoader.LoadFunctionOrNull<d_sdl_rwfrommem>(library, "SDL_RWFromMem");
+        SDL_LoadBMP_RW = FuncLoader.LoadFunctionOrNull<d_sdl_loadbmp_rw>(library, "SDL_LoadBMP_IO");
+        SDL_RWFromMem = FuncLoader.LoadFunctionOrNull<d_sdl_rwfrommem>(library, "SDL_IOFromMem");
         SetHint = FuncLoader.LoadFunctionOrNull<d_sdl_sethint>(library, "SDL_SetHint");
         SDL_Free = FuncLoader.LoadFunctionOrNull<d_sdl_free>(library, "SDL_free");
     }

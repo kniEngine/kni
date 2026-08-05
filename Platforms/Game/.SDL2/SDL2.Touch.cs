@@ -2,6 +2,8 @@
 // This file is subject to the terms and conditions defined in
 // file 'LICENSE.txt', which is part of this source code package.
 
+// Copyright (C)2026 Nick Kastellanos
+
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -46,8 +48,16 @@ internal partial class Sdl
         public d_sdl_getnumtouchdevices GetNumTouchDevices;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr d_sdl_gettouchdevices(out int count);
+        private d_sdl_gettouchdevices SDL_GetTouchDevices;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate long d_sdl_gettouchdevice(int index);
         public d_sdl_gettouchdevice GetTouchDevice;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr d_sdl_gettouchfingers(ulong touchId, out int count);
+        private d_sdl_gettouchfingers SDL_GetTouchFingers;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate int d_sdl_getnumtouchfingers(long touchId);
@@ -57,11 +67,50 @@ internal partial class Sdl
         public delegate TouchDeviceType d_sdl_gettouchdevicetype(long touchId);
         public d_sdl_gettouchdevicetype GetTouchDeviceType;
 
+        private int GetNumTouchDevicesSdl3()
+        {
+            int count;
+            IntPtr devices = SDL_GetTouchDevices(out count);
+            _sdl.GetError(devices);
+            if (devices != IntPtr.Zero)
+                _sdl.SDL_Free(devices);
+            return count;
+        }
+
+        private long GetTouchDeviceSdl3(int index)
+        {
+            int count;
+            IntPtr devices = SDL_GetTouchDevices(out count);
+            _sdl.GetError(devices);
+            if (devices == IntPtr.Zero || index < 0 || index >= count)
+            {
+                if (devices != IntPtr.Zero)
+                    _sdl.SDL_Free(devices);
+                return 0;
+            }
+
+            long id = Marshal.ReadInt64(devices, index * sizeof(long));
+            _sdl.SDL_Free(devices);
+            return id;
+        }
+
+        private int GetNumTouchFingersSdl3(long touchId)
+        {
+            int count;
+            IntPtr fingers = SDL_GetTouchFingers(unchecked((ulong)touchId), out count);
+            _sdl.GetError(fingers);
+            if (fingers != IntPtr.Zero)
+                _sdl.SDL_Free(fingers);
+            return count;
+        }
+
         private void LoadEntryPoints(IntPtr library)
         {
-            GetNumTouchDevices = FuncLoader.LoadFunctionOrNull<d_sdl_getnumtouchdevices>(library, "SDL_GetNumTouchDevices");
-            GetTouchDevice = FuncLoader.LoadFunctionOrNull<d_sdl_gettouchdevice>(library, "SDL_GetTouchDevice");
-            GetNumTouchFingers = FuncLoader.LoadFunctionOrNull<d_sdl_getnumtouchfingers>(library, "SDL_GetNumTouchFingers");
+            SDL_GetTouchDevices = FuncLoader.LoadFunctionOrNull<d_sdl_gettouchdevices>(library, "SDL_GetTouchDevices");
+            SDL_GetTouchFingers = FuncLoader.LoadFunctionOrNull<d_sdl_gettouchfingers>(library, "SDL_GetTouchFingers");
+            GetNumTouchDevices = GetNumTouchDevicesSdl3;
+            GetTouchDevice = GetTouchDeviceSdl3;
+            GetNumTouchFingers = GetNumTouchFingersSdl3;
             GetTouchDeviceType = FuncLoader.LoadFunctionOrNull<d_sdl_gettouchdevicetype>(library, "SDL_GetTouchDeviceType");
         }
     }
