@@ -46,7 +46,10 @@ internal class Sdl
         NativeLibrary = GetNativeLibrary();
         LoadEntryPoints(NativeLibrary);
 
-        GetVersion(out version);
+        if (SDL_GetVersionNumber != null)
+            version = UnpackVersion(SDL_GetVersionNumber());
+        else
+            version = new Version(3, 0, 0);
 
         WINDOW = new Window(this, NativeLibrary);
         DISPLAY = new Display(this, NativeLibrary);
@@ -62,13 +65,21 @@ internal class Sdl
     private IntPtr GetNativeLibrary()
     {
         if (CurrentPlatform.OS == OS.Windows)
-            return FuncLoader.LoadLibraryExt("SDL2.dll");
+            return FuncLoader.LoadLibraryExt("SDL3.dll");
         else if (CurrentPlatform.OS == OS.Linux)
-            return FuncLoader.LoadLibraryExt("libSDL2-2.0.so.0");
+            return FuncLoader.LoadLibraryExt("libSDL3.so.0");
         else if (CurrentPlatform.OS == OS.MacOSX)
-            return FuncLoader.LoadLibraryExt("libSDL2.dylib");
+            return FuncLoader.LoadLibraryExt("libSDL3.0.dylib");
         else
-            return FuncLoader.LoadLibraryExt("sdl2");
+            return FuncLoader.LoadLibraryExt("sdl3");
+    }
+
+    private static Version UnpackVersion(int packedVersion)
+    {
+        byte major = (byte)((packedVersion >> 24) & 0xFF);
+        byte minor = (byte)((packedVersion >> 16) & 0xFF);
+        byte patch = (byte)((packedVersion >> 8) & 0xFF);
+        return new Version(major, minor, patch);
     }
 
 
@@ -78,6 +89,7 @@ internal class Sdl
         Video          = 0x00000020,
         Joystick       = 0x00000200,
         Haptic         = 0x00001000,
+        Gamepad        = 0x00002000,
         GameController = 0x00002000,
     }
 
@@ -278,6 +290,10 @@ internal class Sdl
     public d_sdl_getversion GetVersion;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int d_sdl_getversionnumber();
+    private d_sdl_getversionnumber SDL_GetVersionNumber;
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate int d_sdl_pollevent([Out] out Event _event);
     public d_sdl_pollevent PollEvent;
 
@@ -379,16 +395,16 @@ internal class Sdl
         WasInit = FuncLoader.LoadFunctionOrNull<d_sdl_init>(library, "SDL_WasInit");
         Quit = FuncLoader.LoadFunctionOrNull<d_sdl_quit>(library, "SDL_Quit");
         DisableScreenSaver = FuncLoader.LoadFunctionOrNull<d_sdl_disablescreensaver>(library, "SDL_DisableScreenSaver");
-        GetVersion = FuncLoader.LoadFunctionOrNull<d_sdl_getversion>(library, "SDL_GetVersion");
+        SDL_GetVersionNumber = FuncLoader.LoadFunctionOrNull<d_sdl_getversionnumber>(library, "SDL_GetVersion");
         PollEvent = FuncLoader.LoadFunctionOrNull<d_sdl_pollevent>(library, "SDL_PollEvent");
         PumpEvents = FuncLoader.LoadFunctionOrNull<d_sdl_pumpevents>(library, "SDL_PumpEvents");
         SDL_CreateRGBSurfaceFrom = FuncLoader.LoadFunctionOrNull<d_sdl_creatergbsurfacefrom>(library, "SDL_CreateRGBSurfaceFrom");
-        FreeSurface = FuncLoader.LoadFunctionOrNull<d_sdl_freesurface>(library, "SDL_FreeSurface");
+        FreeSurface = FuncLoader.LoadFunctionOrNull<d_sdl_freesurface>(library, "SDL_DestroySurface");
         SDL_GetError = FuncLoader.LoadFunctionOrNull<d_sdl_geterror>(library, "SDL_GetError");
         ClearError = FuncLoader.LoadFunctionOrNull<d_sdl_clearerror>(library, "SDL_ClearError");
         SDL_GetHint = FuncLoader.LoadFunctionOrNull<d_sdl_gethint>(library, "SDL_GetHint");
-        SDL_LoadBMP_RW = FuncLoader.LoadFunctionOrNull<d_sdl_loadbmp_rw>(library, "SDL_LoadBMP_RW");
-        SDL_RWFromMem = FuncLoader.LoadFunctionOrNull<d_sdl_rwfrommem>(library, "SDL_RWFromMem");
+        SDL_LoadBMP_RW = FuncLoader.LoadFunctionOrNull<d_sdl_loadbmp_rw>(library, "SDL_LoadBMP_IO");
+        SDL_RWFromMem = FuncLoader.LoadFunctionOrNull<d_sdl_rwfrommem>(library, "SDL_IOFromMem");
         SetHint = FuncLoader.LoadFunctionOrNull<d_sdl_sethint>(library, "SDL_SetHint");
         SDL_Free = FuncLoader.LoadFunctionOrNull<d_sdl_free>(library, "SDL_free");
     }
@@ -498,12 +514,16 @@ internal class Sdl
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate IntPtr d_sdl_createwindow(string title, int x, int y, int w, int h, int flags);
-        private d_sdl_createwindow SDL_CreateWindow;
+        private delegate IntPtr d_sdl3_createwindow(string title, int w, int h, ulong flags);
+        private d_sdl3_createwindow SDL3_CreateWindow;
 
         public IntPtr Create(string title, int x, int y, int w, int h, Sdl.Window.State flags)
         {
-            IntPtr pointer = SDL_CreateWindow(title, x, y, w, h, (int)flags);
+            State sdl3Flags = flags & ~State.Shown;
+            IntPtr pointer = SDL3_CreateWindow(title, w, h, unchecked((ulong)(uint)sdl3Flags));
+            if (pointer != IntPtr.Zero)
+                SetPosition(pointer, x, y);
+
             _sdl.GetError(pointer);
             return pointer;
         }
@@ -523,6 +543,7 @@ internal class Sdl
         public int GetDisplayIndex(IntPtr window)
         {
             int res = SDL_GetWindowDisplayIndex(window);
+
             _sdl.GetError(res);
             return res;
         }
@@ -548,13 +569,15 @@ internal class Sdl
         public d_sdl_setwindowbordered SetBordered;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_setwindowfullscreen(IntPtr window, int flags);
-        private d_sdl_setwindowfullscreen SDL_SetWindowFullscreen;
+        private delegate bool d_sdl3_setwindowfullscreen(IntPtr window, bool enabled);
+        private d_sdl3_setwindowfullscreen SDL3_SetWindowFullscreen;
 
         public void SetFullscreen(IntPtr window, Sdl.Window.State flags)
         {
-            int res = SDL_SetWindowFullscreen(window, (int)flags);
-            _sdl.GetError(res);
+            bool enabled = flags != 0;
+            bool res = SDL3_SetWindowFullscreen(window, enabled);
+            if (!res)
+                Debug.WriteLine(_sdl.GetError());
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -598,16 +621,17 @@ internal class Sdl
 
         private void LoadEntryPoints(IntPtr library)
         {
-            SDL_CreateWindow = FuncLoader.LoadFunctionOrNull<d_sdl_createwindow>(library, "SDL_CreateWindow");
+            SDL3_CreateWindow = FuncLoader.LoadFunctionOrNull<d_sdl3_createwindow>(library, "SDL_CreateWindow");
+
             Destroy = FuncLoader.LoadFunctionOrNull<d_sdl_destroywindow>(library, "SDL_DestroyWindow");
             GetWindowId = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowid>(library, "SDL_GetWindowID");
-            SDL_GetWindowDisplayIndex = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowdisplayindex>(library, "SDL_GetWindowDisplayIndex");
+            SDL_GetWindowDisplayIndex = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowdisplayindex>(library, "SDL_GetDisplayForWindow");
             GetWindowFlags = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowflags>(library, "SDL_GetWindowFlags");
             SetIcon = FuncLoader.LoadFunctionOrNull<d_sdl_setwindowicon>(library, "SDL_SetWindowIcon");
             GetPosition = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowposition>(library, "SDL_GetWindowPosition");
             GetSize = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowsize>(library, "SDL_GetWindowSize");
             SetBordered = FuncLoader.LoadFunctionOrNull<d_sdl_setwindowbordered>(library, "SDL_SetWindowBordered");
-            SDL_SetWindowFullscreen = FuncLoader.LoadFunctionOrNull<d_sdl_setwindowfullscreen>(library, "SDL_SetWindowFullscreen");
+            SDL3_SetWindowFullscreen = FuncLoader.LoadFunctionOrNull<d_sdl3_setwindowfullscreen>(library, "SDL_SetWindowFullscreen");
             SetPosition = FuncLoader.LoadFunctionOrNull<d_sdl_setwindowposition>(library, "SDL_SetWindowPosition");
             SetResizable = FuncLoader.LoadFunctionOrNull<d_sdl_setwindowresizable>(library, "SDL_SetWindowResizable");
             SetSize = FuncLoader.LoadFunctionOrNull<d_sdl_setwindowsize>(library, "SDL_SetWindowSize");
@@ -621,6 +645,20 @@ internal class Sdl
     public class Display
     {
         private Sdl _sdl;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SDL3Mode
+        {
+            public uint DisplayId;
+            public uint Format;
+            public int Width;
+            public int Height;
+            public float PixelDensity;
+            public float RefreshRate;
+            public int RefreshRateNumerator;
+            public int RefreshRateDenominator;
+            public IntPtr DriverData;
+        }
 
         public struct Mode
         {
@@ -637,101 +675,188 @@ internal class Sdl
             LoadEntryPoints(library);
         }
 
+        private uint GetDisplayIdByIndex(int displayIndex)
+        {
+            int count;
+            IntPtr displays = SDL_GetDisplays(out count);
+            if (displays == IntPtr.Zero || displayIndex < 0 || displayIndex >= count)
+            {
+                if (displays != IntPtr.Zero)
+                    _sdl.SDL_Free(displays);
+                return 0;
+            }
+
+            uint id = unchecked((uint)Marshal.ReadInt32(displays, displayIndex * sizeof(uint)));
+            _sdl.SDL_Free(displays);
+            return id;
+        }
+
+        private int GetDisplayIndexById(uint displayId)
+        {
+            int count;
+            IntPtr displays = SDL_GetDisplays(out count);
+            if (displays == IntPtr.Zero)
+                return 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                uint id = unchecked((uint)Marshal.ReadInt32(displays, i * sizeof(uint)));
+                if (id == displayId)
+                {
+                    _sdl.SDL_Free(displays);
+                    return i;
+                }
+            }
+
+            _sdl.SDL_Free(displays);
+            return 0;
+        }
+
+        private static Mode ToMode(SDL3Mode mode)
+        {
+            Mode result;
+            result.Format = mode.Format;
+            result.Width = mode.Width;
+            result.Height = mode.Height;
+            result.RefreshRate = (int)mode.RefreshRate;
+            result.DriverData = mode.DriverData;
+            return result;
+        }
+
+        private static SDL3Mode ToSDL3Mode(Mode mode)
+        {
+            SDL3Mode result = default(SDL3Mode);
+            result.Format = mode.Format;
+            result.Width = mode.Width;
+            result.Height = mode.Height;
+            result.RefreshRate = mode.RefreshRate;
+            result.DriverData = mode.DriverData;
+            return result;
+        }
+
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getdisplaybounds(int displayIndex, out Rectangle rect);
+        private delegate IntPtr d_sdl_getdisplays(out int count);
+        private d_sdl_getdisplays SDL_GetDisplays;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int d_sdl_getdisplaybounds(uint displayId, out Rectangle rect);
         private d_sdl_getdisplaybounds SDL_GetDisplayBounds;
 
         public void GetBounds(int displayIndex, out Rectangle rect)
         {
-            int res = SDL_GetDisplayBounds(displayIndex, out rect);
+            int res = SDL_GetDisplayBounds(GetDisplayIdByIndex(displayIndex), out rect);
             _sdl.GetError(res);
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getcurrentdisplaymode(int displayIndex, out Mode mode);
+        private delegate IntPtr d_sdl_getcurrentdisplaymode(uint displayId);
         private d_sdl_getcurrentdisplaymode SDL_GetCurrentDisplayMode;
 
         public void GetCurrentDisplayMode(int displayIndex, out Mode mode)
         {
-            int res = SDL_GetCurrentDisplayMode(displayIndex, out mode);
-            _sdl.GetError(res);
+            IntPtr pointer = SDL_GetCurrentDisplayMode(GetDisplayIdByIndex(displayIndex));
+            _sdl.GetError(pointer);
+
+            if (pointer == IntPtr.Zero)
+            {
+                mode = default(Mode);
+                return;
+            }
+
+            mode = ToMode((SDL3Mode)Marshal.PtrToStructure(pointer, typeof(SDL3Mode)));
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getdisplaymode(int displayIndex, int modeIndex, out Mode mode);
-        private d_sdl_getdisplaymode SDL_GetDisplayMode;
+        private delegate IntPtr d_sdl_getfullscreendisplaymodes(uint displayId, out int count);
+        private d_sdl_getfullscreendisplaymodes SDL_GetFullscreenDisplayModes;
 
         public void GetDisplayMode(int displayIndex, int modeIndex, out Mode mode)
         {
-            int res = SDL_GetDisplayMode(displayIndex, modeIndex, out mode);
-            _sdl.GetError(res);
+            int count;
+            IntPtr modes = SDL_GetFullscreenDisplayModes(GetDisplayIdByIndex(displayIndex), out count);
+            _sdl.GetError(modes);
+
+            if (modes == IntPtr.Zero || modeIndex < 0 || modeIndex >= count)
+            {
+                if (modes != IntPtr.Zero)
+                    _sdl.SDL_Free(modes);
+                mode = default(Mode);
+                return;
+            }
+
+            IntPtr modePtr = Marshal.ReadIntPtr(modes, modeIndex * IntPtr.Size);
+            mode = ToMode((SDL3Mode)Marshal.PtrToStructure(modePtr, typeof(SDL3Mode)));
+            _sdl.SDL_Free(modes);
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getclosestdisplaymode(int displayIndex, Mode mode, out Mode closest);
+        private delegate bool d_sdl_getclosestdisplaymode(uint displayId, ref SDL3Mode mode, out SDL3Mode closest);
         private d_sdl_getclosestdisplaymode SDL_GetClosestDisplayMode;
 
         public void GetClosestDisplayMode(int displayIndex, Mode mode, out Mode closest)
         {
-            int res = SDL_GetClosestDisplayMode(displayIndex, mode, out closest);
-            _sdl.GetError(res);
+            SDL3Mode sdl3Mode = ToSDL3Mode(mode);
+            SDL3Mode sdl3Closest;
+
+            bool res = SDL_GetClosestDisplayMode(GetDisplayIdByIndex(displayIndex), ref sdl3Mode, out sdl3Closest);
+            if (!res)
+                _sdl.GetError(-1);
+
+            closest = ToMode(sdl3Closest);
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate IntPtr d_sdl_getdisplayname(int index);
+        private delegate IntPtr d_sdl_getdisplayname(uint displayId);
         private d_sdl_getdisplayname SDL_GetDisplayName;
 
         public string GetDisplayName(int index)
         {
-            IntPtr pointer = SDL_GetDisplayName(index);
+            IntPtr pointer = SDL_GetDisplayName(GetDisplayIdByIndex(index));
             _sdl.GetError(pointer);
             return InteropHelpers.Utf8ToString(pointer);
         }
 
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getnumdisplaymodes(int displayIndex);
-        private d_sdl_getnumdisplaymodes SDL_GetNumDisplayModes;
-
         public int GetNumDisplayModes(int displayIndex)
         {
-            int res = SDL_GetNumDisplayModes(displayIndex);
-            _sdl.GetError(res);
-            return res;
+            int count;
+            IntPtr modes = SDL_GetFullscreenDisplayModes(GetDisplayIdByIndex(displayIndex), out count);
+            _sdl.GetError(modes);
+            if (modes != IntPtr.Zero)
+                _sdl.SDL_Free(modes);
+            return count;
         }
-
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getnumvideodisplays();
-        private d_sdl_getnumvideodisplays SDL_GetNumVideoDisplays;
 
         public int GetNumVideoDisplays()
         {
-            int res = SDL_GetNumVideoDisplays();
-            _sdl.GetError(res);
-            return res;
+            int count;
+            IntPtr displays = SDL_GetDisplays(out count);
+            _sdl.GetError(displays);
+            if (displays != IntPtr.Zero)
+                _sdl.SDL_Free(displays);
+            return count;
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_getwindowdisplayindex(IntPtr window);
+        private delegate uint d_sdl_getwindowdisplayindex(IntPtr window);
         private d_sdl_getwindowdisplayindex SDL_GetWindowDisplayIndex;
 
         public int GetWindowDisplayIndex(IntPtr window)
         {
-            int res = SDL_GetWindowDisplayIndex(window);
-            _sdl.GetError(res);
-            return res;
+            uint res = SDL_GetWindowDisplayIndex(window);
+            _sdl.GetError(unchecked((int)res));
+            return GetDisplayIndexById(res);
         }
 
 
         private void LoadEntryPoints(IntPtr library)
         {
+            SDL_GetDisplays = FuncLoader.LoadFunctionOrNull<d_sdl_getdisplays>(library, "SDL_GetDisplays");
             SDL_GetDisplayBounds = FuncLoader.LoadFunctionOrNull<d_sdl_getdisplaybounds>(library, "SDL_GetDisplayBounds");
             SDL_GetCurrentDisplayMode = FuncLoader.LoadFunctionOrNull<d_sdl_getcurrentdisplaymode>(library, "SDL_GetCurrentDisplayMode");
-            SDL_GetDisplayMode = FuncLoader.LoadFunctionOrNull<d_sdl_getdisplaymode>(library, "SDL_GetDisplayMode");
-            SDL_GetClosestDisplayMode = FuncLoader.LoadFunctionOrNull<d_sdl_getclosestdisplaymode>(library, "SDL_GetClosestDisplayMode");
+            SDL_GetFullscreenDisplayModes = FuncLoader.LoadFunctionOrNull<d_sdl_getfullscreendisplaymodes>(library, "SDL_GetFullscreenDisplayModes");
+            SDL_GetClosestDisplayMode = FuncLoader.LoadFunctionOrNull<d_sdl_getclosestdisplaymode>(library, "SDL_GetClosestFullscreenDisplayMode");
             SDL_GetDisplayName = FuncLoader.LoadFunctionOrNull<d_sdl_getdisplayname>(library, "SDL_GetDisplayName");
-            SDL_GetNumDisplayModes = FuncLoader.LoadFunctionOrNull<d_sdl_getnumdisplaymodes>(library, "SDL_GetNumDisplayModes");
-            SDL_GetNumVideoDisplays = FuncLoader.LoadFunctionOrNull<d_sdl_getnumvideodisplays>(library, "SDL_GetNumVideoDisplays");
-            SDL_GetWindowDisplayIndex = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowdisplayindex>(library, "SDL_GetWindowDisplayIndex");
+            SDL_GetWindowDisplayIndex = FuncLoader.LoadFunctionOrNull<d_sdl_getwindowdisplayindex>(library, "SDL_GetDisplayForWindow");
         }
     }
 
@@ -859,7 +984,7 @@ internal class Sdl
         private void LoadEntryPoints(IntPtr library)
         {
             SDL_GL_CreateContext = FuncLoader.LoadFunctionOrNull<d_sdl_gl_createcontext>(library, "SDL_GL_CreateContext");
-            DeleteContext = FuncLoader.LoadFunctionOrNull<d_sdl_gl_deletecontext>(library, "SDL_GL_DeleteContext");
+            DeleteContext = FuncLoader.LoadFunctionOrNull<d_sdl_gl_deletecontext>(library, "SDL_GL_DestroyContext");
             SDL_GL_GetCurrentContext = FuncLoader.LoadFunctionOrNull<d_sdl_gl_getcurrentcontext>(library, "SDL_GL_GetCurrentContext");
             GetProcAddress = FuncLoader.LoadFunctionOrNull<d_sdl_gl_getprocaddress>(library, "SDL_GL_GetProcAddress");
             GetSwapInterval = FuncLoader.LoadFunctionOrNull<d_sdl_gl_getswapinterval>(library, "SDL_GL_GetSwapInterval");
@@ -964,12 +1089,24 @@ internal class Sdl
         public d_sdl_getglobalmousestate GetGlobalState;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate uint d_sdl3_getglobalmousestate(out float x, out float y);
+        private d_sdl3_getglobalmousestate SDL3_GetGlobalState;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate Button d_sdl_getmousestate(out int x, out int y);
         public d_sdl_getmousestate GetState;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate uint d_sdl3_getmousestate(out float x, out float y);
+        private d_sdl3_getmousestate SDL3_GetState;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate Button d_sdl_getrelativemousestate(out int x, out int y);
         public d_sdl_getrelativemousestate GetRelativeState;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate uint d_sdl3_getrelativemousestate(out float x, out float y);
+        private d_sdl3_getrelativemousestate SDL3_GetRelativeState;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void d_sdl_setcursor(IntPtr cursor);
@@ -980,20 +1117,120 @@ internal class Sdl
         public d_sdl_showcursor ShowCursor;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void d_sdl3_showcursor();
+        private d_sdl3_showcursor SDL3_ShowCursor;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void d_sdl3_hidecursor();
+        private d_sdl3_hidecursor SDL3_HideCursor;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate bool d_sdl3_cursorvisible();
+        private d_sdl3_cursorvisible SDL3_CursorVisible;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void d_sdl_warpmouseinwindow(IntPtr window, int x, int y);
         public d_sdl_warpmouseinwindow WarpInWindow;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void d_sdl3_warpmouseinwindow(IntPtr window, float x, float y);
+        private d_sdl3_warpmouseinwindow SDL3_WarpInWindow;
+
+        private Button GetGlobalStateSdl3(out int x, out int y)
+        {
+            if (SDL3_GetGlobalState == null)
+            {
+                x = 0;
+                y = 0;
+                return 0;
+            }
+
+            float fx, fy;
+            uint state = SDL3_GetGlobalState(out fx, out fy);
+            x = (int)fx;
+            y = (int)fy;
+            return (Button)state;
+        }
+
+        private Button GetStateSdl3(out int x, out int y)
+        {
+            if (SDL3_GetState == null)
+            {
+                x = 0;
+                y = 0;
+                return 0;
+            }
+
+            float fx, fy;
+            uint state = SDL3_GetState(out fx, out fy);
+            x = (int)fx;
+            y = (int)fy;
+            return (Button)state;
+        }
+
+        private Button GetRelativeStateSdl3(out int x, out int y)
+        {
+            if (SDL3_GetRelativeState == null)
+            {
+                x = 0;
+                y = 0;
+                return 0;
+            }
+
+            float fx, fy;
+            uint state = SDL3_GetRelativeState(out fx, out fy);
+            x = (int)fx;
+            y = (int)fy;
+            return (Button)state;
+        }
+
+        private int ShowCursorSdl3(int toggle)
+        {
+            if (toggle > 0)
+            {
+                if (SDL3_ShowCursor != null)
+                    SDL3_ShowCursor();
+            }
+            else if (toggle == 0)
+            {
+                if (SDL3_HideCursor != null)
+                    SDL3_HideCursor();
+            }
+
+            if (SDL3_CursorVisible == null)
+                return 1;
+
+            return SDL3_CursorVisible() ? 1 : 0;
+        }
+
+        private void WarpInWindowSdl3(IntPtr window, int x, int y)
+        {
+            if (SDL3_WarpInWindow != null)
+                SDL3_WarpInWindow(window, x, y);
+        }
 
         private void LoadEntryPoints(IntPtr library)
         {
             SDL_CreateColorCursor = FuncLoader.LoadFunctionOrNull<d_sdl_createcolorcursor>(library, "SDL_CreateColorCursor");
             SDL_CreateSystemCursor = FuncLoader.LoadFunctionOrNull<d_sdl_createsystemcursor>(library, "SDL_CreateSystemCursor");
-            FreeCursor = FuncLoader.LoadFunctionOrNull<d_sdl_freecursor>(library, "SDL_FreeCursor");
-            GetGlobalState = FuncLoader.LoadFunctionOrNull<d_sdl_getglobalmousestate>(library, "SDL_GetGlobalMouseState");
-            GetState = FuncLoader.LoadFunctionOrNull<d_sdl_getmousestate>(library, "SDL_GetMouseState");
-            GetRelativeState = FuncLoader.LoadFunctionOrNull<d_sdl_getrelativemousestate>(library, "SDL_GetRelativeMouseState");
+            FreeCursor = FuncLoader.LoadFunctionOrNull<d_sdl_freecursor>(library, "SDL_DestroyCursor");
+
+            SDL3_GetGlobalState = FuncLoader.LoadFunctionOrNull<d_sdl3_getglobalmousestate>(library, "SDL_GetGlobalMouseState");
+            SDL3_GetState = FuncLoader.LoadFunctionOrNull<d_sdl3_getmousestate>(library, "SDL_GetMouseState");
+            SDL3_GetRelativeState = FuncLoader.LoadFunctionOrNull<d_sdl3_getrelativemousestate>(library, "SDL_GetRelativeMouseState");
+
+            GetGlobalState = GetGlobalStateSdl3;
+            GetState = GetStateSdl3;
+            GetRelativeState = GetRelativeStateSdl3;
+
             SetCursor = FuncLoader.LoadFunctionOrNull<d_sdl_setcursor>(library, "SDL_SetCursor");
-            ShowCursor = FuncLoader.LoadFunctionOrNull<d_sdl_showcursor>(library, "SDL_ShowCursor");
-            WarpInWindow = FuncLoader.LoadFunctionOrNull<d_sdl_warpmouseinwindow>(library, "SDL_WarpMouseInWindow");
+            SDL3_ShowCursor = FuncLoader.LoadFunctionOrNull<d_sdl3_showcursor>(library, "SDL_ShowCursor");
+            SDL3_HideCursor = FuncLoader.LoadFunctionOrNull<d_sdl3_hidecursor>(library, "SDL_HideCursor");
+            SDL3_CursorVisible = FuncLoader.LoadFunctionOrNull<d_sdl3_cursorvisible>(library, "SDL_CursorVisible");
+            ShowCursor = ShowCursorSdl3;
+
+            SDL3_WarpInWindow = FuncLoader.LoadFunctionOrNull<d_sdl3_warpmouseinwindow>(library, "SDL_WarpMouseInWindow");
+            WarpInWindow = WarpInWindowSdl3;
         }
     }
 
@@ -1034,8 +1271,16 @@ internal class Sdl
         public d_sdl_getnumtouchdevices GetNumTouchDevices;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr d_sdl_gettouchdevices(out int count);
+        private d_sdl_gettouchdevices SDL_GetTouchDevices;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate long d_sdl_gettouchdevice(int index);
         public d_sdl_gettouchdevice GetTouchDevice;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr d_sdl_gettouchfingers(ulong touchId, out int count);
+        private d_sdl_gettouchfingers SDL_GetTouchFingers;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate int d_sdl_getnumtouchfingers(long touchId);
@@ -1045,11 +1290,50 @@ internal class Sdl
         public delegate TouchDeviceType d_sdl_gettouchdevicetype(long touchId);
         public d_sdl_gettouchdevicetype GetTouchDeviceType;
 
+        private int GetNumTouchDevicesSdl3()
+        {
+            int count;
+            IntPtr devices = SDL_GetTouchDevices(out count);
+            _sdl.GetError(devices);
+            if (devices != IntPtr.Zero)
+                _sdl.SDL_Free(devices);
+            return count;
+        }
+
+        private long GetTouchDeviceSdl3(int index)
+        {
+            int count;
+            IntPtr devices = SDL_GetTouchDevices(out count);
+            _sdl.GetError(devices);
+            if (devices == IntPtr.Zero || index < 0 || index >= count)
+            {
+                if (devices != IntPtr.Zero)
+                    _sdl.SDL_Free(devices);
+                return 0;
+            }
+
+            long id = Marshal.ReadInt64(devices, index * sizeof(long));
+            _sdl.SDL_Free(devices);
+            return id;
+        }
+
+        private int GetNumTouchFingersSdl3(long touchId)
+        {
+            int count;
+            IntPtr fingers = SDL_GetTouchFingers(unchecked((ulong)touchId), out count);
+            _sdl.GetError(fingers);
+            if (fingers != IntPtr.Zero)
+                _sdl.SDL_Free(fingers);
+            return count;
+        }
+
         private void LoadEntryPoints(IntPtr library)
         {
-            GetNumTouchDevices = FuncLoader.LoadFunctionOrNull<d_sdl_getnumtouchdevices>(library, "SDL_GetNumTouchDevices");
-            GetTouchDevice = FuncLoader.LoadFunctionOrNull<d_sdl_gettouchdevice>(library, "SDL_GetTouchDevice");
-            GetNumTouchFingers = FuncLoader.LoadFunctionOrNull<d_sdl_getnumtouchfingers>(library, "SDL_GetNumTouchFingers");
+            SDL_GetTouchDevices = FuncLoader.LoadFunctionOrNull<d_sdl_gettouchdevices>(library, "SDL_GetTouchDevices");
+            SDL_GetTouchFingers = FuncLoader.LoadFunctionOrNull<d_sdl_gettouchfingers>(library, "SDL_GetTouchFingers");
+            GetNumTouchDevices = GetNumTouchDevicesSdl3;
+            GetTouchDevice = GetTouchDeviceSdl3;
+            GetNumTouchFingers = GetNumTouchFingersSdl3;
             GetTouchDeviceType = FuncLoader.LoadFunctionOrNull<d_sdl_gettouchdevicetype>(library, "SDL_GetTouchDeviceType");
         }
     }
@@ -1171,6 +1455,25 @@ internal class Sdl
         private delegate IntPtr d_sdl_joystickfrominstanceid(int joyid);
         private d_sdl_joystickfrominstanceid SDL_JoystickFromInstanceID;
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr d_sdl_getjoysticks(out int count);
+        private d_sdl_getjoysticks SDL_GetJoysticks;
+
+        internal uint GetJoystickIdByIndex(int deviceIndex)
+        {
+            if (SDL_GetJoysticks == null)
+                return unchecked((uint)deviceIndex);
+
+            int count;
+            IntPtr ids = SDL_GetJoysticks(out count);
+            if (ids == IntPtr.Zero || deviceIndex < 0 || deviceIndex >= count)
+                return 0;
+
+            uint joystickId = unchecked((uint)Marshal.ReadInt32(ids, deviceIndex * sizeof(uint)));
+            _sdl.SDL_Free(ids);
+            return joystickId;
+        }
+
         public IntPtr FromInstanceID(int joyid)
         {
             IntPtr pointer = SDL_JoystickFromInstanceID(joyid);
@@ -1213,6 +1516,8 @@ internal class Sdl
 
         public IntPtr Open(int deviceIndex)
         {
+            deviceIndex = unchecked((int)GetJoystickIdByIndex(deviceIndex));
+
             IntPtr pointer = SDL_JoystickOpen(deviceIndex);
             _sdl.GetError(pointer);
             return pointer;
@@ -1251,15 +1556,16 @@ internal class Sdl
             return res;
         }
 
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate int d_sdl_numjoysticks();
-        private d_sdl_numjoysticks SDL_NumJoysticks;
-
         public int NumJoysticks()
         {
-            int res = SDL_NumJoysticks();
-            _sdl.GetError(res);
-            return res;
+            if (SDL_GetJoysticks == null)
+                return 0;
+
+            int count;
+            IntPtr ids = SDL_GetJoysticks(out count);
+            if (ids != IntPtr.Zero)
+                _sdl.SDL_Free(ids);
+            return count;
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -1268,20 +1574,20 @@ internal class Sdl
 
         private void LoadEntryPoints(IntPtr library)
         {
-            Close = FuncLoader.LoadFunctionOrNull<d_sdl_joystickclose>(library, "SDL_JoystickClose");
-            SDL_JoystickFromInstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickfrominstanceid>(library, "SDL_JoystickFromInstanceID");
-            GetAxis = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetaxis>(library, "SDL_JoystickGetAxis");
-            GetButton = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetbutton>(library, "SDL_JoystickGetButton");
-            JoystickName = FuncLoader.LoadFunctionOrNull<d_sdl_joystickname>(library, "SDL_JoystickName");
-            GetGUID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetguid>(library, "SDL_JoystickGetGUID");
-            GetHat = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgethat>(library, "SDL_JoystickGetHat");
-            InstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickinstanceid>(library, "SDL_JoystickInstanceID");
-            SDL_JoystickOpen = FuncLoader.LoadFunctionOrNull<d_sdl_joystickopen>(library, "SDL_JoystickOpen");
-            SDL_JoystickNumAxes = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumaxes>(library, "SDL_JoystickNumAxes");
-            SDL_JoystickNumButtons = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumbuttons>(library, "SDL_JoystickNumButtons");
-            SDL_JoystickNumHats = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumhats>(library, "SDL_JoystickNumHats");
-            SDL_NumJoysticks = FuncLoader.LoadFunctionOrNull<d_sdl_numjoysticks>(library, "SDL_NumJoysticks");
-            JoystickUpdate = FuncLoader.LoadFunctionOrNull<d_sdl_JoystickUpdate>(library, "SDL_JoystickUpdate");
+            Close = FuncLoader.LoadFunctionOrNull<d_sdl_joystickclose>(library, "SDL_CloseJoystick");
+            SDL_JoystickFromInstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickfrominstanceid>(library, "SDL_GetJoystickFromID");
+            GetAxis = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetaxis>(library, "SDL_GetJoystickAxis");
+            GetButton = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetbutton>(library, "SDL_GetJoystickButton");
+            JoystickName = FuncLoader.LoadFunctionOrNull<d_sdl_joystickname>(library, "SDL_GetJoystickName");
+            GetGUID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgetguid>(library, "SDL_GetJoystickGUID");
+            GetHat = FuncLoader.LoadFunctionOrNull<d_sdl_joystickgethat>(library, "SDL_GetJoystickHat");
+            InstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickinstanceid>(library, "SDL_GetJoystickID");
+            SDL_JoystickOpen = FuncLoader.LoadFunctionOrNull<d_sdl_joystickopen>(library, "SDL_OpenJoystick");
+            SDL_JoystickNumAxes = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumaxes>(library, "SDL_GetNumJoystickAxes");
+            SDL_JoystickNumButtons = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumbuttons>(library, "SDL_GetNumJoystickButtons");
+            SDL_JoystickNumHats = FuncLoader.LoadFunctionOrNull<d_sdl_joysticknumhats>(library, "SDL_GetNumJoystickHats");
+            SDL_GetJoysticks = FuncLoader.LoadFunctionOrNull<d_sdl_getjoysticks>(library, "SDL_GetJoysticks");
+            JoystickUpdate = FuncLoader.LoadFunctionOrNull<d_sdl_JoystickUpdate>(library, "SDL_UpdateJoysticks");
         }
     }
 
@@ -1351,6 +1657,37 @@ internal class Sdl
         private delegate IntPtr d_sdl_joystickfrominstanceid(int joyid);
         private d_sdl_joystickfrominstanceid SDL_GameControllerFromInstanceID;
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate bool d_sdl3_gamecontrollerrumble(IntPtr gamecontroller, ushort left, ushort right, uint duration);
+        private d_sdl3_gamecontrollerrumble SDL3_GameControllerRumble;
+        private d_sdl3_gamecontrollerrumble SDL3_GameControllerRumbleTriggers;
+
+        private int GameControllerRumbleSdl3(IntPtr gamecontroller, ushort left, ushort right, uint duration)
+        {
+            if (SDL3_GameControllerRumble == null)
+                return -1;
+
+            return SDL3_GameControllerRumble(gamecontroller, left, right, duration) ? 0 : -1;
+        }
+
+        private int GameControllerRumbleTriggersSdl3(IntPtr gamecontroller, ushort left, ushort right, uint duration)
+        {
+            if (SDL3_GameControllerRumbleTriggers == null)
+                return -1;
+
+            return SDL3_GameControllerRumbleTriggers(gamecontroller, left, right, duration) ? 0 : -1;
+        }
+
+        private byte HasRumbleSdl3(IntPtr gamecontroller)
+        {
+            return (byte)(SDL3_GameControllerRumble != null ? 1 : 0);
+        }
+
+        private byte HasRumbleTriggersSdl3(IntPtr gamecontroller)
+        {
+            return (byte)(SDL3_GameControllerRumbleTriggers != null ? 1 : 0);
+        }
+
         public IntPtr FromInstanceID(int joyid)
         {
             IntPtr pointer = SDL_GameControllerFromInstanceID(joyid);
@@ -1380,6 +1717,20 @@ internal class Sdl
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate byte d_sdl_isgamecontroller(int joystickIndex);
         public d_sdl_isgamecontroller IsGameController;
+        private d_sdl_isgamecontroller SDL3_IsGameController;
+
+        private int GetJoystickIdForGamepadIndex(int joystickIndex)
+        {
+            return unchecked((int)_sdl.JOYSTICK.GetJoystickIdByIndex(joystickIndex));
+        }
+
+        private byte IsGameControllerSdl3(int joystickIndex)
+        {
+            if (SDL3_IsGameController == null)
+                return 0;
+
+            return SDL3_IsGameController(GetJoystickIdForGamepadIndex(joystickIndex));
+        }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate IntPtr d_sdl_gamecontrollermapping(IntPtr gamecontroller);
@@ -1391,6 +1742,7 @@ internal class Sdl
 
         public IntPtr Open(int joystickIndex)
         {
+            joystickIndex = GetJoystickIdForGamepadIndex(joystickIndex);
             IntPtr pointer = SDL_GameControllerOpen(joystickIndex);
             _sdl.GetError(pointer);
             return pointer;
@@ -1422,22 +1774,27 @@ internal class Sdl
 
         private void LoadEntryPoints(IntPtr library)
         {            
-            AddMapping = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleraddmapping>(library, "SDL_GameControllerAddMapping");
-            AddMappingFromRw = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleraddmappingsfromrw>(library, "SDL_GameControllerAddMappingsFromRW");
-            Close = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerclose>(library, "SDL_GameControllerClose");
-            SDL_GameControllerFromInstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickfrominstanceid>(library, "SDL_JoystickFromInstanceID");
-            GetAxis = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetaxis>(library, "SDL_GameControllerGetAxis");
-            GetButton = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetbutton>(library, "SDL_GameControllerGetButton");
-            SDL_GameControllerGetJoystick = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetjoystick>(library, "SDL_GameControllerGetJoystick");
-            IsGameController = FuncLoader.LoadFunctionOrNull<d_sdl_isgamecontroller>(library, "SDL_IsGameController");
-            SDL_GameControllerMapping = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollermapping>(library, "SDL_GameControllerMapping");
-            SDL_GameControllerOpen = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleropen>(library, "SDL_GameControllerOpen");
-            SDL_GameControllerName = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollername>(library, "SDL_GameControllerName");
-            Rumble = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerrumble>(library, "SDL_GameControllerRumble");
-            RumbleTriggers = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerrumble>(library, "SDL_GameControllerRumbleTriggers");
-            HasRumble = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerhasrumble>(library, "SDL_GameControllerHasRumble");
-            HasRumbleTriggers = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerhasrumble>(library, "SDL_GameControllerHasRumbleTriggers");
-            GameControllerUpdate = FuncLoader.LoadFunctionOrNull<d_sdl_GameControllerUpdate>(library, "SDL_GameControllerUpdate");
+            AddMapping = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleraddmapping>(library, "SDL_AddGamepadMapping");
+            AddMappingFromRw = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleraddmappingsfromrw>(library, "SDL_AddGamepadMappingsFromIO");
+            Close = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollerclose>(library, "SDL_CloseGamepad");
+            SDL_GameControllerFromInstanceID = FuncLoader.LoadFunctionOrNull<d_sdl_joystickfrominstanceid>(library, "SDL_GetGamepadFromID");
+            GetAxis = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetaxis>(library, "SDL_GetGamepadAxis");
+            GetButton = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetbutton>(library, "SDL_GetGamepadButton");
+            SDL_GameControllerGetJoystick = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollergetjoystick>(library, "SDL_GetGamepadJoystick");
+            SDL3_IsGameController = FuncLoader.LoadFunctionOrNull<d_sdl_isgamecontroller>(library, "SDL_IsGamepad");
+            IsGameController = IsGameControllerSdl3;
+            SDL_GameControllerMapping = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollermapping>(library, "SDL_GetGamepadMapping");
+            SDL_GameControllerOpen = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrolleropen>(library, "SDL_OpenGamepad");
+            SDL_GameControllerName = FuncLoader.LoadFunctionOrNull<d_sdl_gamecontrollername>(library, "SDL_GetGamepadName");
+
+            SDL3_GameControllerRumble = FuncLoader.LoadFunctionOrNull<d_sdl3_gamecontrollerrumble>(library, "SDL_RumbleGamepad");
+            SDL3_GameControllerRumbleTriggers = FuncLoader.LoadFunctionOrNull<d_sdl3_gamecontrollerrumble>(library, "SDL_RumbleGamepadTriggers");
+            Rumble = GameControllerRumbleSdl3;
+            RumbleTriggers = GameControllerRumbleTriggersSdl3;
+
+            HasRumble = HasRumbleSdl3;
+            HasRumbleTriggers = HasRumbleTriggersSdl3;
+            GameControllerUpdate = FuncLoader.LoadFunctionOrNull<d_sdl_GameControllerUpdate>(library, "SDL_UpdateGamepads");
         }
     }
 

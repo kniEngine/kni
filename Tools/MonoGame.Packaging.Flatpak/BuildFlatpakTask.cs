@@ -105,7 +105,7 @@ namespace MonoGame.Packaging
                 Directory.CreateDirectory(Path.Combine(objpath, "files/lib"));
                 File.Copy(Path.Combine(libdir, "libunwind-x86_64.so.8"), Path.Combine(objpath, "files/lib/libunwind-x86_64.so.8"));
                 File.Copy(Path.Combine(libdir, "libunwind.so.8"), Path.Combine(objpath, "files/lib/libunwind.so.8"));
-                File.Copy(Path.Combine(libdir, "libSDL2-2.0.so.0.8.0"), Path.Combine(objpath, "files/opt/" + AssemblyName + "/libSDL2-2.so"), true);
+                File.Copy(Path.Combine(libdir, "libSDL3.so.0"), Path.Combine(objpath, "files/opt/" + AssemblyName + "/libSDL3.so.0"), true);
 
                 // Generate flatpak
                 Log.LogMessage(MessageImportance.Normal, "BuildFlatpakTask: Generating flatpak");

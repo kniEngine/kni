@@ -141,9 +141,10 @@ namespace Microsoft.Xna.Framework
             _instances.Add(this.Handle, this);
 
             Sdl.Window.SDL_SysWMinfo sysWMinfo = default;
-            SDL.GetVersion(out sysWMinfo.version);
-            SDL.WINDOW.GetWindowWMInfo(_handle, ref sysWMinfo);
-            _sysWMType = sysWMinfo.subsystem;
+            if (SDL.GetVersion != null)
+                SDL.GetVersion(out sysWMinfo.version);
+            if (SDL.WINDOW.GetWindowWMInfo != null && SDL.WINDOW.GetWindowWMInfo(_handle, ref sysWMinfo))
+                _sysWMType = sysWMinfo.subsystem;
 
             Title = AssemblyHelper.GetDefaultWindowTitle();
 

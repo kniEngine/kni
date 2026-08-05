@@ -78,7 +78,7 @@ namespace Microsoft.Xna.Platform.Graphics
                 if (_supportedDisplayModes == null || displayChanged)
                 {
                     var modes = new List<DisplayMode>(new[] { Platform_CurrentDisplayMode, });
-                    
+
                     _displayIndex = displayIndex;
                     modes.Clear();
 
