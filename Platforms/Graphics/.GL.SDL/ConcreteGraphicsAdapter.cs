@@ -164,9 +164,12 @@ namespace Microsoft.Xna.Platform.Graphics
             {
                 SDL.DISPLAY.GetDisplayMode(_displayIndex, i, out Sdl.Display.Mode mode);
 
-                // We are only using one format, Color
-                // mode.Format gets the Color format from SDL
-                DisplayMode displayMode = base.CreateDisplayMode(mode.Width, mode.Height, SurfaceFormat.Color);
+                string name = SDL.GetPixelFormatName(mode.Format);
+                System.Diagnostics.Debug.WriteLine(name);
+
+                Sdl.PixelFormat format = (Sdl.PixelFormat)mode.Format;
+                SurfaceFormat surfaceFormat = GetSurfaceFormat(mode.Format);
+                DisplayMode displayMode = base.CreateDisplayMode(mode.Width, mode.Height, surfaceFormat);
                 if (!modes.Contains(displayMode))
                     modes.Add(displayMode);
             }
@@ -191,6 +194,64 @@ namespace Microsoft.Xna.Platform.Graphics
                 return heightComparison;
 
             return 0;
+        }
+
+        SurfaceFormat GetSurfaceFormat(uint pixelFormat)
+        {
+            Sdl.PixelFormat format = (Sdl.PixelFormat)pixelFormat;
+
+            if (SDL.PixelFormatEnumToMasks(pixelFormat, out int bpp, out uint rmask, out uint gmask, out uint bmask, out uint amask))
+            {
+                if (bpp == 16)
+                {
+                    switch (format)
+                    {
+                        case Sdl.PixelFormat.RGB565:
+                        case Sdl.PixelFormat.BGR565:
+                            return SurfaceFormat.Bgr565;
+
+                        case Sdl.PixelFormat.ARGB4444:
+                        case Sdl.PixelFormat.RGBA4444:
+                        case Sdl.PixelFormat.ABGR4444:
+                        case Sdl.PixelFormat.BGRA4444:
+                            return SurfaceFormat.Bgra4444;
+
+                        case Sdl.PixelFormat.ARGB1555:
+                        case Sdl.PixelFormat.RGBA5551:
+                        case Sdl.PixelFormat.ABGR1555:
+                        case Sdl.PixelFormat.BGRA5551:
+                            return SurfaceFormat.Bgra5551;
+                    }
+                }
+
+                int bytesPerPixel = Sdl.GetBytesPerPixel(pixelFormat);
+                if (bpp == 32 || bytesPerPixel == 4)
+                {
+                    return SurfaceFormat.Color;
+                }
+            }
+
+            switch (format)
+            {
+                case Sdl.PixelFormat.RGB565:
+                case Sdl.PixelFormat.BGR565:
+                    return SurfaceFormat.Bgr565;
+
+                case Sdl.PixelFormat.ARGB4444:
+                case Sdl.PixelFormat.RGBA4444:
+                case Sdl.PixelFormat.ABGR4444:
+                case Sdl.PixelFormat.BGRA4444:
+                    return SurfaceFormat.Bgra4444;
+
+                case Sdl.PixelFormat.ARGB1555:
+                case Sdl.PixelFormat.RGBA5551:
+                case Sdl.PixelFormat.ABGR1555:
+                case Sdl.PixelFormat.BGRA5551:
+                    return SurfaceFormat.Bgra5551;
+
+                default:
+                    return SurfaceFormat.Color;
+            }
         }
 
         internal static void InitOpenGL(Sdl SDL, 
