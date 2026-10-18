@@ -1,0 +1,87 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\kniPackage.props" />
+  <PropertyGroup>
+    <BaseOutputPath>..\Artifacts\Platforms\Blazor\</BaseOutputPath>
+
+    <Version>4.3.9001.0</Version>
+    <AssemblyVersion>4.3.9001.0</AssemblyVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <LangVersion>Default</LangVersion>
+    <IsTrimmable Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">true</IsTrimmable>
+    <AssemblyName>Kni.Platform.Graphics</AssemblyName>
+    <RootNamespace>Microsoft.Xna.Framework</RootNamespace>
+    <DefineConstants>$(DefineConstants);BLAZORGL;STBSHARP_INTERNAL</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>CS0067;CS1591;CS1574;CS0419;CS8500</NoWarn>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>KNI graphics backend for WebAssembly platform (WebGL).</Description>
+    <PackageTags>KNI;monogame;.net core;core;.net standard;standard;Blazor;webassembly;WebGL</PackageTags>
+    <PackageId>nkast.Kni.Platform.Blazor.Graphics.GL</PackageId>
+    <Product>Xna.Framework</Product>
+    <Company>MonoGame Team, Kastellanos Nikos</Company>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\Xna.Framework\Xna.Framework.csproj">
+      <Private>False</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\src\Xna.Framework.Graphics\Xna.Framework.Graphics.csproj">
+      <Private>False</Private>
+    </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Graphics\.BlazorGL\**\*.cs" />
+    <Compile Include="Graphics\.Common\SpriteBatcher.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\ThirdParty\StbImageSharp\src\**\*.cs" LinkBase="Utilities\StbImageSharp" />
+    <Compile Include="..\ThirdParty\StbImageWriteSharp\src\**\*.cs" LinkBase="Utilities\StbImageWriteSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Utilities\Png\PngCommon.cs" />
+    <Compile Include="Utilities\Png\PngReader.cs" />
+    <Compile Include="Utilities\Png\PngWriter.cs" />
+    <Compile Include="Utilities\Png\ZLibStream.cs" />
+    <Compile Include="Utilities\MemCopyHelper.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Graphics\Effect\Resources\AlphaTestEffect.gles.fxo">
+      <LogicalName>Resources.AlphaTestEffect.fxo</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Graphics\Effect\Resources\BasicEffect.gles.fxo">
+      <LogicalName>Resources.BasicEffect.fxo</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Graphics\Effect\Resources\DualTextureEffect.gles.fxo">
+      <LogicalName>Resources.DualTextureEffect.fxo</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Graphics\Effect\Resources\EnvironmentMapEffect.gles.fxo">
+      <LogicalName>Resources.EnvironmentMapEffect.fxo</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Graphics\Effect\Resources\SkinnedEffect.gles.fxo">
+      <LogicalName>Resources.SkinnedEffect.fxo</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Graphics\Effect\Resources\SpriteEffect.gles.fxo">
+      <LogicalName>Resources.SpriteEffect.fxo</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="nkast.Wasm.JSInterop" Version="10.0.3"  />
+    <PackageReference Include="nkast.Wasm.Canvas" Version="10.0.3"  />
+    <PackageReference Include="nkast.Wasm.Dom" Version="10.0.3"  />
+  </ItemGroup>
+
+</Project>
