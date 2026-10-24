@@ -137,6 +137,11 @@ namespace Microsoft.Xna.Framework.XR
             }
 
         }
+
+        public void UpdateHandJoints(int handIndex, bool[] handJointValid, Pose3[] handJoints, float[] handRadius)
+        {
+            _strategy.UpdateHandJoints(handIndex, handJointValid, handJoints, handRadius);
+        }
         #endregion
     }
 }

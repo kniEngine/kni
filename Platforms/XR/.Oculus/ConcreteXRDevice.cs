@@ -848,7 +848,8 @@ namespace Microsoft.Xna.Platform.XR
             requiredExtensionNames.Add(nameof(OxrExtensions.XR_FB_swapchain_update_state_opengl_es));
             requiredExtensionNames.Add(nameof(OxrExtensions.XR_FB_foveation));
             requiredExtensionNames.Add(nameof(OxrExtensions.XR_FB_foveation_configuration));
-            //requiredExtensionNames.Add(nameof(OxrExtensions.XR_EXT_hand_tracking));
+            if (_extensions.Contains(nameof(OxrExtensions.XR_EXT_hand_tracking)))
+                requiredExtensionNames.Add(nameof(OxrExtensions.XR_EXT_hand_tracking));
 
             if (this.SessionMode == XRSessionMode.AR)
                 requiredExtensionNames.Add(nameof(OxrExtensions.XR_FB_passthrough));
@@ -896,9 +897,9 @@ namespace Microsoft.Xna.Platform.XR
 
             SystemColorSpacePropertiesFB colorSpacePropertiesFB = new SystemColorSpacePropertiesFB(StructureType.SystemColorSpacePropertiesFB);
 
-            //SystemHandTrackingPropertiesEXT systemHandTrackingPropertiesEXT = default;
-            //systemHandTrackingPropertiesEXT.Type = StructureType.SystemHandTrackingPropertiesExt;
-            //colorSpacePropertiesFB.Next = &systemHandTrackingPropertiesEXT;
+            SystemHandTrackingPropertiesEXT systemHandTrackingPropertiesEXT = default;
+            systemHandTrackingPropertiesEXT.Type = StructureType.SystemHandTrackingPropertiesExt;
+            colorSpacePropertiesFB.Next = &systemHandTrackingPropertiesEXT;
 
             xrResult = _oxrInstance.GetSystemProperties(&colorSpacePropertiesFB, out SystemProperties systemProperties);
             Debug.Assert(xrResult == Result.Success, "GetSystemProperties");
@@ -2361,6 +2362,12 @@ namespace Microsoft.Xna.Platform.XR
         private bool _Focused;
         private bool _SessionActive;
         SessionState _sessionState;
+        public OxrHandTracker _leftHandTracker;
+        public OxrHandTracker _rightHandTracker;
+
+        const int HandJointCount = 26;
+        bool _handTrackingInitialized;
+        bool _isHandTrackingSupported;
 
         SessionState IOculusDeviceStrategy.SessionState { get { return _sessionState; } }
 
@@ -2639,6 +2646,66 @@ namespace Microsoft.Xna.Platform.XR
 
         }
 
+        private unsafe void UpdateHandJoints(OxrHandTracker handTracker, bool[] handJointValid, Pose3[] handJoints, float[] handRadius)
+        {
+            if (!_handTrackingInitialized)
+            {
+
+                _handTrackingInitialized = true;
+                _isHandTrackingSupported = false;
+
+                if (_oxrInstance == null || _oxrSession == null)
+                    return;
+                if (!_extensions.Contains(nameof(OxrExtensions.XR_EXT_hand_tracking)))
+                    return;
+
+                Result xrResult;
+
+                xrResult = _oxrSession.CreateHandTracker(HandJointSetEXT.DefaultExt, HandEXT.LeftExt, _oxrInstance, out _leftHandTracker);
+                if (xrResult != Result.Success)
+                    return;
+                xrResult = _oxrSession.CreateHandTracker(HandJointSetEXT.DefaultExt, HandEXT.RightExt, _oxrInstance, out _rightHandTracker);
+                if (xrResult != Result.Success)
+                    return;
+
+                _isHandTrackingSupported = true;
+            }
+
+            Array.Clear(handJointValid, 0, handJointValid.Length);
+
+            if (!_isHandTrackingSupported)
+                return;
+            if (_deviceState != XRDeviceState.Enabled)
+                return;
+
+            OxrSpace currentSpace = (_isTrackFloorLevelEnabled) ? _LocalFloorSpace : _LocalSpace;
+
+            Span<HandJointLocationEXT> handJointLocations = stackalloc HandJointLocationEXT[HandJointCount];
+            handTracker.TryLocateJoints(currentSpace, _frameState.PredictedDisplayTime, handJointLocations);
+
+            const SpaceLocationFlags validFlags = SpaceLocationFlags.PositionValidBit | SpaceLocationFlags.OrientationValidBit;
+            for (int i = 0; i < HandJointCount; i++)
+            {
+                handJointValid[i] = (handJointLocations[i].LocationFlags & validFlags) == validFlags;
+                handJoints[i]     = handJointLocations[i].Pose.ToPose3();
+                handRadius[i]     = handJointLocations[i].Radius;
+            }
+        }
+
+        public override void UpdateHandJoints(int handIndex, bool[] handJointValid, Pose3[] handJoints, float[] handRadius)
+        {
+            switch (handIndex)
+            {
+                case 0:
+                    UpdateHandJoints(_leftHandTracker, handJointValid, handJoints, handRadius);
+                    break;
+                case 1:
+                    UpdateHandJoints(_rightHandTracker, handJointValid, handJoints, handRadius);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(handIndex), "Invalid hand index. Must be 0 (left) or 1 (right).");
+            }
+        }
     }
 
 

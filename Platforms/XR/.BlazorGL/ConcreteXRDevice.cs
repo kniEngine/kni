@@ -404,6 +404,7 @@ namespace Microsoft.Xna.Framework.XR
                 XRSessionOptions sessionOptions = default;
                 sessionOptions.RequiredFeatures |= XRSessionFeatures.Local;
                 sessionOptions.OptionalFeatures |= XRSessionFeatures.LocalFloor;
+                sessionOptions.OptionalFeatures |= XRSessionFeatures.HandTracking;
                 _xrsession = await _xr.RequestSessionAsync(ModeToString(mode), sessionOptions);
                 _xrsession.Ended += _xrsession_Ended;
                 _xrsession.InputSourcesChanged += _xrsession_InputSourcesChanged;
@@ -1048,6 +1049,58 @@ namespace Microsoft.Xna.Framework.XR
 
         }
 
+        public override void UpdateHandJoints(int handIndex, bool[] handJointValid, Pose3[] handJoints, float[] handRadius)
+        {
+            switch (handIndex)
+            {
+                case 0:
+                    UpdateHandJoints1(0, handJointValid, handJoints, handRadius);
+                    break;
+                case 1:
+                    UpdateHandJoints1(1, handJointValid, handJoints, handRadius);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(handIndex), "Invalid hand index. Must be 0 (left) or 1 (right).");
+            }
+        }
+
+        private void UpdateHandJoints1(int v, bool[] handJointValid, Pose3[] handJoints, float[] handRadius)
+        {
+            // this implements Hand tracking for a specific hand index (0 for left, 1 for right).
+
+            _xrsession.InputSources
+                .Where(inputSource => inputSource.Handedness == (v == 0 ? XRHandedness.Left : XRHandedness.Right))
+                .ToList()
+                .ForEach(inputSource =>
+                {
+                    if (inputSource.Hand != null)
+                    {
+                        XRReferenceSpace currentSpace = (_isTrackFloorLevelEnabled) ? _localFloorSpace : _localSpace;
+
+                        // palm joint is not available in WebXR.
+                        handJointValid[0] = false;
+                        handJoints[0] = Pose3.Identity;
+                        handRadius[0] = 0f;
+
+                        var xrHand = inputSource.Hand;
+
+                        XRJointLocation[] jointLocations = new XRJointLocation[25];
+
+                        xrHand.LocateJoints(_currentXRFrame, currentSpace, jointLocations);
+
+                        for (int i = 1; i < 26; i++)
+                        {
+                            XRJointLocation location = jointLocations[i - 1];
+                            handJointValid[i] = location.IsValid;
+                            handRadius[i] = location.Radius;
+                            if (location.IsValid)
+                                handJoints[i] = location.Transform.ToPose3();
+                            else
+                                handJoints[i] = Pose3.Identity;
+                        }
+                    }
+                });
+        }
     }
 
 
