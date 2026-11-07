@@ -130,6 +130,16 @@ namespace Microsoft.Xna.Framework.Graphics
             this.TexelHeight = 1f / (float)this.Height;
         }
 
+        internal Texture2D(GraphicsContext context, Stream stream, TextureCreationOptions options)
+        {
+            _strategyTexture2D = ((IPlatformGraphicsContext)context).Strategy.CreateTexture2DStrategy(stream, options);
+            _strategyTexture = _strategyTexture2D;
+            SetResourceStrategy((IGraphicsResourceStrategy)_strategyTexture2D);
+
+            this.TexelWidth = 1f / (float)this.Width;
+            this.TexelHeight = 1f / (float)this.Height;
+        }
+
 
         /// <summary>
         /// Gets the handle to a shared resource.
@@ -382,9 +392,28 @@ namespace Microsoft.Xna.Framework.Graphics
 
             try
             {
-                return new Texture2D(graphicsDevice.MainContext, stream);
+                return ((IPlatformGraphicsContext)graphicsDevice.MainContext).Texture2DFromStream(stream, new TextureCreationOptions());
             }
             catch(Exception e)
+            {
+                throw new InvalidOperationException("This image format is not supported", e);
+            }
+        }
+
+        public static Texture2D FromStream(GraphicsDevice graphicsDevice, Stream stream, TextureCreationOptions options)
+        {
+            if (graphicsDevice == null)
+                throw new ArgumentNullException("graphicsDevice");
+            if (stream == null)
+                throw new ArgumentNullException("stream");
+            if (options == null)
+                throw new ArgumentNullException("options");
+
+            try
+            {
+                return ((IPlatformGraphicsContext)graphicsDevice.MainContext).Texture2DFromStream(stream, options);
+            }
+            catch (Exception e)
             {
                 throw new InvalidOperationException("This image format is not supported", e);
             }

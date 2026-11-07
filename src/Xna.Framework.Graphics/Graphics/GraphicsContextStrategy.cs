@@ -19,6 +19,7 @@ namespace Microsoft.Xna.Platform.Graphics
         GraphicsContextStrategy Strategy { get; }
         GraphicsDeviceStrategy DeviceStrategy { get; }
 
+        Texture2D Texture2DFromStream(Stream stream, TextureCreationOptions options);
     }
 
     public abstract class GraphicsContextStrategy : IDisposable
@@ -556,6 +557,12 @@ namespace Microsoft.Xna.Platform.Graphics
         public abstract IRenderTargetCubeStrategy CreateRenderTargetCubeStrategy(int size, bool mipMap, RenderTargetUsage usage, SurfaceFormat preferredSurfaceFormat, DepthFormat preferredDepthFormat, int preferredMultiSampleCount);
 
         public abstract ITexture2DStrategy CreateTexture2DStrategy(Stream stream);
+        public abstract ITexture2DStrategy CreateTexture2DStrategy(Stream stream, TextureCreationOptions options);
+
+        public virtual Texture2D Texture2DFromStream(Stream stream, TextureCreationOptions options)
+        {
+            return new Texture2D(this.Context, stream, options);
+        }
 
         public abstract ShaderStrategy CreateVertexShaderStrategy(ShaderVersion shaderVersion, byte[] shaderBytecode, SamplerInfo[] samplers, int[] cBuffers, VertexAttribute[] attributes);
         public abstract ShaderStrategy CreatePixelShaderStrategy(ShaderVersion shaderVersion, byte[] shaderBytecode, SamplerInfo[] samplers, int[] cBuffers, VertexAttribute[] attributes);

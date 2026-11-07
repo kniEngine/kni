@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Platform.Graphics;
 using Microsoft.Xna.Platform.Graphics.Utilities;
@@ -25,6 +26,11 @@ namespace Microsoft.Xna.Framework.Graphics
 
         GraphicsContextStrategy IPlatformGraphicsContext.Strategy { get { return _strategy; } }
         GraphicsDeviceStrategy IPlatformGraphicsContext.DeviceStrategy { get { return _deviceStrategy; } }
+
+        Texture2D IPlatformGraphicsContext.Texture2DFromStream(Stream stream, TextureCreationOptions options)
+        {
+            return _strategy.Texture2DFromStream(stream, options);
+        }
 
 
         internal GraphicsContext(GraphicsDevice device) : this(((IPlatformGraphicsDevice)device).Strategy)

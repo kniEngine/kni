@@ -1146,6 +1146,26 @@ namespace Microsoft.Xna.Platform.Graphics
             return new ConcreteTexture2D(this, stream);
         }
 
+        public override ITexture2DStrategy CreateTexture2DStrategy(Stream stream, TextureCreationOptions options)
+        {
+            if (options.PremultiplyAlpha)
+            {
+                GL.PixelStore(WebGLPixelParameter.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
+                GL.CheckGLError();
+                try
+                {
+                    return new ConcreteTexture2D(this, stream);
+                }
+                finally
+                {
+                    GL.PixelStore(WebGLPixelParameter.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+                    GL.CheckGLError();
+                }
+            }
+
+            return new ConcreteTexture2D(this, stream);
+        }
+
         public override ShaderStrategy CreateVertexShaderStrategy(ShaderVersion shaderVersion, byte[] shaderBytecode, SamplerInfo[] samplers, int[] cBuffers, VertexAttribute[] attributes)
         {
             return new ConcreteVertexShader(this, shaderVersion, shaderBytecode, samplers, cBuffers, attributes);

@@ -167,6 +167,11 @@ namespace Microsoft.Xna.Platform.Graphics
             return new ConcreteTexture2D(this, stream);
         }
 
+        public override ITexture2DStrategy CreateTexture2DStrategy(Stream stream, TextureCreationOptions options)
+        {
+            return new ConcreteTexture2D(this, stream);
+        }
+
         public override ShaderStrategy CreateVertexShaderStrategy(ShaderVersion shaderVersion, byte[] shaderBytecode, SamplerInfo[] samplers, int[] cBuffers, VertexAttribute[] attributes)
         {
             return new ConcreteVertexShader(this, shaderVersion, shaderBytecode, samplers, cBuffers, attributes);

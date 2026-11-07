@@ -103,6 +103,49 @@ namespace Kni.Tests.Graphics
             }
         }
 
+#if WINDOWSDX || DESKTOPGL
+        [TestCase]
+        public void FromStreamPremultiplied()
+        {
+            using (var stream = File.OpenRead("Assets/Textures/red_128.png"))
+            using (var texture = Texture2D.FromStream(gd, stream, new TextureCreationOptions { PremultiplyAlpha = true }))
+            {
+                Assert.AreEqual(8, texture.Width);
+                Assert.AreEqual(8, texture.Height);
+                Assert.AreEqual(1, texture.LevelCount);
+                var pngData = new Color[8 * 8];
+                texture.GetData(pngData);
+
+                for (var i = 0; i < pngData.Length; i++)
+                {
+                    Assert.AreEqual(128, pngData[i].R, 1);
+                    Assert.AreEqual(0,   pngData[i].G);
+                    Assert.AreEqual(0,   pngData[i].B);
+                    Assert.AreEqual(128, pngData[i].A);
+                }
+            }
+        }
+
+        [TestCase]
+        public void FromStreamOptionsNotPremultiplied()
+        {
+            using (var stream = File.OpenRead("Assets/Textures/red_128.png"))
+            using (var texture = Texture2D.FromStream(gd, stream, new TextureCreationOptions { PremultiplyAlpha = false }))
+            {
+                var pngData = new Color[8 * 8];
+                texture.GetData(pngData);
+
+                for (var i = 0; i < pngData.Length; i++)
+                {
+                    Assert.AreEqual(255, pngData[i].R);
+                    Assert.AreEqual(0,   pngData[i].G);
+                    Assert.AreEqual(0,   pngData[i].B);
+                    Assert.AreEqual(128, pngData[i].A);
+                }
+            }
+        }
+#endif
+
         [TestCase]
         public void FromStreamAtTheEnd()
         {

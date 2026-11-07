@@ -254,6 +254,7 @@
     <Compile Include="Graphics\Texture3D.cs" />
     <Compile Include="Graphics\TextureCollection.cs" />
     <Compile Include="Graphics\TextureCollectionStrategy.cs" />
+    <Compile Include="Graphics\TextureCreationOptions.cs" />
     <Compile Include="Graphics\TextureCube.cs" />
     <Compile Include="Graphics\Viewport.cs" />
   </ItemGroup>

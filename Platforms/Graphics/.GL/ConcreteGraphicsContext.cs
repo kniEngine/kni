@@ -1166,6 +1166,75 @@ namespace Microsoft.Xna.Platform.Graphics
             return new ConcreteTexture2D(this, stream);
         }
 
+        public override ITexture2DStrategy CreateTexture2DStrategy(Stream stream, TextureCreationOptions options)
+        {
+            return new ConcreteTexture2D(this, stream);
+        }
+
+        public override Texture2D Texture2DFromStream(Stream stream, TextureCreationOptions options)
+        {
+            if (options.PremultiplyAlpha)
+            {
+                GraphicsContext context = this.Context;
+                GraphicsDevice device = ((IPlatformGraphicsContext)context).DeviceStrategy.Device;
+
+                using (Texture2D source = Texture2D.FromStream(device, stream, new TextureCreationOptions()))
+                {
+                    int width = source.Width;
+                    int height = source.Height;
+
+                    RenderTarget2D target = new RenderTarget2D(device, width, height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+
+                    // Store the current graphics state, to restore it after the premultiply pass.
+                    RenderTargetBinding[] prevRenderTargets = new RenderTargetBinding[8];
+                    int prevRenderTargetCount = context.GetRenderTargets(prevRenderTargets);
+                    if (prevRenderTargetCount != prevRenderTargets.Length)
+                        Array.Resize(ref prevRenderTargets, prevRenderTargetCount);
+                    Viewport prevViewport = context.Viewport;
+                    BlendState prevBlendState = context.BlendState;
+                    DepthStencilState prevDepthStencilState = context.DepthStencilState;
+                    RasterizerState prevRasterizerState = context.RasterizerState;
+                    SamplerState prevSamplerState = context.SamplerStates[0];
+                    Texture prevTexture = context.Textures[0];
+
+                    BlendState premultiplyBlend = new BlendState();
+                    premultiplyBlend.ColorSourceBlend = Blend.SourceAlpha;
+                    premultiplyBlend.ColorDestinationBlend = Blend.Zero;
+                    premultiplyBlend.AlphaSourceBlend = Blend.One;
+                    premultiplyBlend.AlphaDestinationBlend = Blend.Zero;
+
+                    using (SpriteBatch spriteBatch = new SpriteBatch(device))
+                    {
+                        try
+                        {
+                            context.SetRenderTarget(target);
+                            context.Viewport = new Viewport(0, 0, width, height);
+
+                            spriteBatch.Begin(SpriteSortMode.Immediate, premultiplyBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+                            spriteBatch.Draw(source, new Rectangle(0, 0, width, height), Color.White);
+                            spriteBatch.End();
+                        }
+                        finally
+                        {
+                            // Restore the graphics state that was stored before the premultiply pass.
+                            context.Textures[0] = prevTexture;
+                            context.SamplerStates[0] = prevSamplerState;
+                            context.RasterizerState = prevRasterizerState;
+                            context.DepthStencilState = prevDepthStencilState;
+                            context.BlendState = prevBlendState;
+                            context.SetRenderTargets(prevRenderTargets.Length > 0 ? prevRenderTargets : null);
+                            context.Viewport = prevViewport;
+                            premultiplyBlend.Dispose();
+                        }
+                    }
+
+                    return target;
+                }
+            }
+
+            return base.Texture2DFromStream(stream, options);
+        }
+
         public override ShaderStrategy CreateVertexShaderStrategy(ShaderVersion shaderVersion, byte[] shaderBytecode, SamplerInfo[] samplers, int[] cBuffers, VertexAttribute[] attributes)
         {
             return new ConcreteVertexShader(this, shaderVersion, shaderBytecode, samplers, cBuffers, attributes);
