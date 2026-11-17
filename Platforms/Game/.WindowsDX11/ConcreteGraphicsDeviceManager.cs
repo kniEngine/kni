@@ -122,22 +122,26 @@ namespace Microsoft.Xna.Platform
             DepthFormat selectedDepthFormat;
             int selectedMultiSampleCount;
 
-            //TODO: use gdi.Adapter.QueryBackBufferFormat(...)
             selectedFormat = this.PreferredBackBufferFormat;
             selectedDepthFormat = this.PreferredDepthStencilFormat;
 
             // always initialize MultiSampleCount to the maximum, if users want to overwrite
             // this they have to respond to the PreparingDeviceSettingsEvent and modify
             // args.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount
-            int maxMultiSampleCount = 0;
+            selectedMultiSampleCount = 0;
             if (this.PreferMultiSampling)
             {
-                maxMultiSampleCount = 32;
+                selectedMultiSampleCount = 32;
 
                 if (GraphicsDevice != null)
-                    maxMultiSampleCount = ((IPlatformGraphicsDevice)GraphicsDevice).Strategy.ToConcrete<ConcreteGraphicsDevice>().GetMaxMultiSampleCount(this.PreferredBackBufferFormat);
+                    selectedMultiSampleCount = ((IPlatformGraphicsDevice)GraphicsDevice).Strategy.ToConcrete<ConcreteGraphicsDevice>().GetMaxMultiSampleCount(this.PreferredBackBufferFormat);
             }
-            selectedMultiSampleCount = maxMultiSampleCount;
+
+            gdi.Adapter.QueryBackBufferFormat(this.GraphicsProfile,
+                this.PreferredBackBufferFormat, this.PreferredDepthStencilFormat, selectedMultiSampleCount,
+                out selectedFormat,
+                out selectedDepthFormat,
+                out selectedMultiSampleCount);
 
             PresentationParameters pp = new PresentationParameters();
             pp.BackBufferFormat = selectedFormat;

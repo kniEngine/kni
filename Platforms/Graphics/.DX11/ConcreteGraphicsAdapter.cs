@@ -193,8 +193,39 @@ namespace Microsoft.Xna.Platform.Graphics
 
             if (multiSampleCount == 1)
                 multiSampleCount = 0;
+            else if (multiSampleCount > 1)
+            {
+                DXGI.Format dxformat = format.ToDXFormat();
+                int maxMultiSampleCount = 32;
 
-            throw new NotImplementedException();
+                D3D.DriverType driverType = D3D.DriverType.Hardware;
+                if (Microsoft.Xna.Framework.Graphics.GraphicsAdapter.UseReferenceDevice)
+                    driverType = D3D.DriverType.Reference;
+
+                // Windows requires BGRA support out of DX.
+                D3D11.DeviceCreationFlags creationFlags = D3D11.DeviceCreationFlags.BgraSupport;
+
+                D3D.FeatureLevel[] featureLevels;
+                List<D3D.FeatureLevel> featureLevelsList = new List<D3D.FeatureLevel>();
+                if (graphicsProfile >= GraphicsProfile.FL11_1) featureLevelsList.Add(D3D.FeatureLevel.Level_11_1);
+                if (graphicsProfile >= GraphicsProfile.FL11_0) featureLevelsList.Add(D3D.FeatureLevel.Level_11_0);
+                if (graphicsProfile >= GraphicsProfile.FL10_1) featureLevelsList.Add(D3D.FeatureLevel.Level_10_1);
+                if (graphicsProfile >= GraphicsProfile.FL10_0) featureLevelsList.Add(D3D.FeatureLevel.Level_10_0);
+                if (graphicsProfile >= GraphicsProfile.HiDef) featureLevelsList.Add(D3D.FeatureLevel.Level_9_3);
+                if (graphicsProfile >= GraphicsProfile.Reach) featureLevelsList.Add(D3D.FeatureLevel.Level_9_1);
+                featureLevels = featureLevelsList.ToArray();
+
+                D3D11.Device d3dDevice;
+                d3dDevice = new D3D11.Device(this._dxAdapter, creationFlags, featureLevels);
+
+                while (maxMultiSampleCount > 0)
+                {
+                    int qualityLevels = d3dDevice.CheckMultisampleQualityLevels(dxformat, maxMultiSampleCount);
+                    if (qualityLevels > 0)
+                        break;
+                    maxMultiSampleCount /= 2;
+                }
+            }
 
             return (format == selectedFormat) && (depthFormat == selectedDepthFormat) && (multiSampleCount == selectedMultiSampleCount);
         }
