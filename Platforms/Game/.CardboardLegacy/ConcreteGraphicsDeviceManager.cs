@@ -76,6 +76,8 @@ namespace Microsoft.Xna.Platform
 
         public override void CreateDevice()
         {
+            GraphicsDeviceInformation gdi = this.PrepareDeviceInformation();
+
             PresentationParameters pp = new PresentationParameters();
             pp.MultiSampleCount = (this.PreferMultiSampling) ? 4 : 1;
             pp.BackBufferFormat = this.PreferredBackBufferFormat;
@@ -88,9 +90,6 @@ namespace Microsoft.Xna.Platform
 
             pp.DeviceWindowHandle = this.Game.Window.Handle;
 
-            GraphicsDeviceInformation gdi = new GraphicsDeviceInformation();
-            gdi.GraphicsProfile = this.GraphicsProfile;
-            gdi.Adapter = GraphicsAdapter.DefaultAdapter;
             gdi.PresentationParameters = pp;
             var pe = new PreparingDeviceSettingsEventArgs(gdi);
 
@@ -159,7 +158,15 @@ namespace Microsoft.Xna.Platform
             }
 
             androidGameWindow.SetOrientation(base.Game.Window.CurrentOrientation, supported);
+        }
 
+        private GraphicsDeviceInformation PrepareDeviceInformation()
+        {
+            GraphicsDeviceInformation gdi = new GraphicsDeviceInformation();
+            gdi.Adapter = GraphicsAdapter.DefaultAdapter;
+            gdi.GraphicsProfile = this.GraphicsProfile;
+
+            return gdi;
         }
 
 
