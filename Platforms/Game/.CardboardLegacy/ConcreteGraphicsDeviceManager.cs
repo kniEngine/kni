@@ -85,7 +85,7 @@ namespace Microsoft.Xna.Platform
 
             // force "full screen" as default on Android
             pp.IsFullScreen = true;
-            
+
             pp.DeviceWindowHandle = this.Game.Window.Handle;
 
             GraphicsDeviceInformation gdi = new GraphicsDeviceInformation();
