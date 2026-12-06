@@ -153,15 +153,27 @@ namespace Microsoft.Xna.Platform
 
             SurfaceFormat selectedFormat;
             DepthFormat selectedDepthFormat;
+            int selectedMultiSampleCount;
 
             //TODO: use gdi.Adapter.QueryBackBufferFormat(...) 
             selectedFormat = this.PreferredBackBufferFormat;
             selectedDepthFormat = this.PreferredDepthStencilFormat;
 
+            int maxMultiSampleCount = 0;
+            if (this.PreferMultiSampling)
+            {
+                maxMultiSampleCount = 4;
+            }
+            else
+            {
+                maxMultiSampleCount = 1;
+            }
+            selectedMultiSampleCount = maxMultiSampleCount;
+
             PresentationParameters pp = new PresentationParameters();
             pp.BackBufferFormat = selectedFormat;
             pp.DepthStencilFormat = selectedDepthFormat;
-            pp.MultiSampleCount = (this.PreferMultiSampling) ? 4 : 1;
+            pp.MultiSampleCount = selectedMultiSampleCount;
             pp.BackBufferWidth = 800;
             pp.BackBufferHeight = 480;
             pp.IsFullScreen = true; // force "full screen" as default on Android
