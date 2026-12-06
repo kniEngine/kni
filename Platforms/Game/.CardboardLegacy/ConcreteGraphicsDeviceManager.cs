@@ -77,30 +77,15 @@ namespace Microsoft.Xna.Platform
         public override void CreateDevice()
         {
             GraphicsDeviceInformation gdi = this.PrepareDeviceInformation();
-
-            PresentationParameters pp = new PresentationParameters();
-            pp.MultiSampleCount = (this.PreferMultiSampling) ? 4 : 1;
-            pp.BackBufferFormat = this.PreferredBackBufferFormat;
-            pp.DepthStencilFormat = this.PreferredDepthStencilFormat;
-            pp.BackBufferWidth = 800;
-            pp.BackBufferHeight = 480;
-
-            // force "full screen" as default on Android
-            pp.IsFullScreen = true;
-
-            pp.DeviceWindowHandle = this.Game.Window.Handle;
-
-            gdi.PresentationParameters = pp;
             var pe = new PreparingDeviceSettingsEventArgs(gdi);
-
             this.OnPreparingDeviceSettings(pe);
 
-            pp = gdi.PresentationParameters;
             this.GraphicsProfile = gdi.GraphicsProfile;
 
             AndroidGameWindow androidGameWindow = (AndroidGameWindow)base.Game.Window;
             View surfaceView = androidGameWindow.GameView;
 
+            PresentationParameters pp = gdi.PresentationParameters;
             pp.DisplayOrientation = base.Game.Window.CurrentOrientation;
             pp.BackBufferWidth = surfaceView.Width;
             pp.BackBufferHeight = surfaceView.Height;
@@ -165,6 +150,17 @@ namespace Microsoft.Xna.Platform
             GraphicsDeviceInformation gdi = new GraphicsDeviceInformation();
             gdi.Adapter = GraphicsAdapter.DefaultAdapter;
             gdi.GraphicsProfile = this.GraphicsProfile;
+
+            PresentationParameters pp = new PresentationParameters();
+            pp.BackBufferFormat = this.PreferredBackBufferFormat;
+            pp.DepthStencilFormat = this.PreferredDepthStencilFormat;
+            pp.MultiSampleCount = (this.PreferMultiSampling) ? 4 : 1;
+            pp.BackBufferWidth = 800;
+            pp.BackBufferHeight = 480;
+            pp.IsFullScreen = true; // force "full screen" as default on Android
+            pp.DeviceWindowHandle = this.Game.Window.Handle;
+
+            gdi.PresentationParameters = pp;
 
             return gdi;
         }
