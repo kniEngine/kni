@@ -62,7 +62,7 @@ namespace Microsoft.Xna.Platform.Graphics
             if (this.PresentationParameters.MultiSampleCount > 1)
             {
                 sampleBuffers = 1;
-                samples = 4;
+                samples = this.PresentationParameters.MultiSampleCount;
             }
 
             List<SurfaceConfig> surfaceConfigs = new List<SurfaceConfig>();
