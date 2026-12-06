@@ -57,13 +57,10 @@ namespace Microsoft.Xna.Platform.Graphics
                     break;
             }
 
-            int sampleBuffers = 0;
             int samples = 0;
             if (this.PresentationParameters.MultiSampleCount > 1)
-            {
-                sampleBuffers = 1;
                 samples = this.PresentationParameters.MultiSampleCount;
-            }
+            int sampleBuffers = (samples > 1) ? 1 : 0;
 
             List<SurfaceConfig> surfaceConfigs = new List<SurfaceConfig>();
             if (depth > 0)
@@ -92,25 +89,22 @@ namespace Microsoft.Xna.Platform.Graphics
             surfaceConfigs.Add(new SurfaceConfig() { Red = 4, Green = 4, Blue = 4 });
             EGLConfig[] results = new EGLConfig[1];
 
-            bool found = false;
             int[] numConfigs = new int[] { 0 };
             foreach (SurfaceConfig surfaceConfig in surfaceConfigs)
             {
                 Log.Verbose("AndroidGameView", string.Format("Checking Config : {0}", surfaceConfig));
-                found = GL.Egl.EglChooseConfig(adapter.EglDisplay, surfaceConfig.ToConfigAttribs(), results, 1, numConfigs);
+                bool found = GL.Egl.EglChooseConfig(adapter.EglDisplay, surfaceConfig.ToConfigAttribs(), results, 1, numConfigs);
                 Log.Verbose("AndroidGameView", "EglChooseConfig returned {0} and {1}", found, numConfigs[0]);
-                if (!found || numConfigs[0] <= 0)
+                if (found && numConfigs[0] > 0)
                 {
-                    Log.Verbose("AndroidGameView", "Config not supported");
-                    continue;
+                    Log.Verbose("AndroidGameView", string.Format("Selected Config : {0}", surfaceConfig));
+                    _eglConfig = results[0];
+                    return;
                 }
-                Log.Verbose("AndroidGameView", string.Format("Selected Config : {0}", surfaceConfig));
-                break;
+                Log.Verbose("AndroidGameView", "Config not supported");
             }
 
-            if (!found || numConfigs[0] <= 0)
-                throw new Exception("No valid EGL configs found" + GL.GetEglErrorAsString());
-            _eglConfig = results[0];
+            throw new Exception("No valid EGL configs found" + GL.GetEglErrorAsString());
         }
 
         internal void GLCreateSurface()
