@@ -136,32 +136,6 @@ namespace Microsoft.Xna.Platform
 
         }
 
-        private void GameWindow_OrientationChanged(object sender, EventArgs e)
-        {
-            if (GraphicsDevice != null)
-            {
-                AndroidGameWindow androidGameWindow = (AndroidGameWindow)base.Game.Window;
-                View surfaceView = androidGameWindow.GameView;
-
-                base.GraphicsDevice.PresentationParameters.DisplayOrientation = base.Game.Window.CurrentOrientation;
-
-                base.GraphicsDevice.PresentationParameters.BackBufferWidth = surfaceView.Width;
-                base.GraphicsDevice.PresentationParameters.BackBufferHeight = surfaceView.Height;
-
-                if (!((IPlatformGraphicsContext)((IPlatformGraphicsDevice)base.GraphicsDevice).Strategy.MainContext).Strategy.IsRenderTargetBound)
-                {
-                    PresentationParameters pp = this.GraphicsDevice.PresentationParameters;
-                    base.GraphicsDevice.Viewport = new Viewport(0, 0, pp.BackBufferWidth, pp.BackBufferHeight);
-                    base.GraphicsDevice.ScissorRectangle = new Rectangle(0, 0, pp.BackBufferWidth, pp.BackBufferHeight);
-                }
-
-                TouchPanel.DisplayWidth  = base.GraphicsDevice.PresentationParameters.BackBufferWidth;
-                TouchPanel.DisplayHeight = base.GraphicsDevice.PresentationParameters.BackBufferHeight;
-                TouchPanel.DisplayOrientation = base.GraphicsDevice.PresentationParameters.DisplayOrientation;
-            }
-
-        }
-
         public override void ApplyChanges()
         {
             if (base.GraphicsDevice == null)
@@ -188,6 +162,31 @@ namespace Microsoft.Xna.Platform
 
         }
 
+
+        private void GameWindow_OrientationChanged(object sender, EventArgs e)
+        {
+            if (GraphicsDevice != null)
+            {
+                AndroidGameWindow androidGameWindow = (AndroidGameWindow)base.Game.Window;
+                View surfaceView = androidGameWindow.GameView;
+
+                base.GraphicsDevice.PresentationParameters.DisplayOrientation = base.Game.Window.CurrentOrientation;
+
+                base.GraphicsDevice.PresentationParameters.BackBufferWidth = surfaceView.Width;
+                base.GraphicsDevice.PresentationParameters.BackBufferHeight = surfaceView.Height;
+
+                if (!((IPlatformGraphicsContext)((IPlatformGraphicsDevice)base.GraphicsDevice).Strategy.MainContext).Strategy.IsRenderTargetBound)
+                {
+                    PresentationParameters pp = this.GraphicsDevice.PresentationParameters;
+                    base.GraphicsDevice.Viewport = new Viewport(0, 0, pp.BackBufferWidth, pp.BackBufferHeight);
+                    base.GraphicsDevice.ScissorRectangle = new Rectangle(0, 0, pp.BackBufferWidth, pp.BackBufferHeight);
+                }
+
+                TouchPanel.DisplayWidth = base.GraphicsDevice.PresentationParameters.BackBufferWidth;
+                TouchPanel.DisplayHeight = base.GraphicsDevice.PresentationParameters.BackBufferHeight;
+                TouchPanel.DisplayOrientation = base.GraphicsDevice.PresentationParameters.DisplayOrientation;
+            }
+        }
 
         #region IGraphicsDeviceManager strategy
 
