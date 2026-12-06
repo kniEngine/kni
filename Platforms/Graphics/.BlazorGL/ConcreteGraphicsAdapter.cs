@@ -153,11 +153,20 @@ namespace Microsoft.Xna.Platform.Graphics
         }
 
         public override bool Platform_QueryBackBufferFormat(
-             GraphicsProfile graphicsProfile,
-             SurfaceFormat format, DepthFormat depthFormat, int multiSampleCount,
-             out SurfaceFormat selectedFormat, out DepthFormat selectedDepthFormat, out int selectedMultiSampleCount)
+            GraphicsProfile graphicsProfile,
+            SurfaceFormat format, DepthFormat depthFormat, int multiSampleCount,
+            out SurfaceFormat selectedFormat, out DepthFormat selectedDepthFormat, out int selectedMultiSampleCount)
         {
+            selectedFormat = format;
+            selectedDepthFormat = depthFormat;
+            selectedMultiSampleCount = multiSampleCount;
+
+            if (multiSampleCount == 1)
+                multiSampleCount = 0;
+
             throw new NotImplementedException();
+
+            return (format == selectedFormat) && (depthFormat == selectedDepthFormat) && (multiSampleCount == selectedMultiSampleCount);
         }
 
         public override bool Platform_QueryRenderTargetFormat(

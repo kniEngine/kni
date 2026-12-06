@@ -153,5 +153,25 @@ namespace Kni.Tests.Graphics
             Assert.AreEqual(selectedDepthFormat, DepthFormat.None);
             Assert.AreEqual(selectedMultiSampleCount, 0);
         }
+
+        [TestCase(GraphicsProfile.Reach, 0, 0, true)]
+        [TestCase(GraphicsProfile.HiDef, 0, 0, true)]
+        [TestCase(GraphicsProfile.Reach, 1, 0, true)]
+        [TestCase(GraphicsProfile.HiDef, 1, 0, true)]
+        public static void QueryBackBufferFormat_NoMultiSampleTest(GraphicsProfile graphicsProfile, int multiSampleCount, int expectedMultiSampleCount, bool expectedIsSupported)
+        {
+            GraphicsAdapter adapter = GraphicsAdapter.DefaultAdapter;
+
+            SurfaceFormat selectedFormat;
+            DepthFormat selectedDepthFormat;
+            int selectedMultiSampleCount;
+
+            bool isSupported = adapter.QueryBackBufferFormat(graphicsProfile, SurfaceFormat.Color, DepthFormat.None, 0,
+                out selectedFormat, out selectedDepthFormat, out selectedMultiSampleCount);
+
+            Assert.AreEqual(selectedMultiSampleCount, expectedMultiSampleCount);
+            Assert.AreEqual(isSupported, expectedIsSupported);
+            Assert.AreEqual(selectedDepthFormat, DepthFormat.None);
+        }
     }
 }
