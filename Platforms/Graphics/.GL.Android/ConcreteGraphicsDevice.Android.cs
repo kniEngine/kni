@@ -68,7 +68,8 @@ namespace Microsoft.Xna.Platform.Graphics
             List<SurfaceConfig> surfaceConfigs = new List<SurfaceConfig>();
             if (depth > 0)
             {
-                surfaceConfigs.Add(new SurfaceConfig() { Red = 8, Green = 8, Blue = 8, Alpha = 8, Depth = depth, Stencil = stencil, SampleBuffers = sampleBuffers, Samples = samples });
+                for (int s = samples; s > 1; s = s >> 1)
+                    surfaceConfigs.Add(new SurfaceConfig() { Red = 8, Green = 8, Blue = 8, Alpha = 8, Depth = depth, Stencil = stencil, SampleBuffers = sampleBuffers, Samples = s });
                 surfaceConfigs.Add(new SurfaceConfig() { Red = 8, Green = 8, Blue = 8, Alpha = 8, Depth = depth, Stencil = stencil });
                 surfaceConfigs.Add(new SurfaceConfig() { Red = 5, Green = 6, Blue = 5, Depth = depth, Stencil = stencil });
                 surfaceConfigs.Add(new SurfaceConfig() { Depth = depth, Stencil = stencil });
@@ -83,7 +84,8 @@ namespace Microsoft.Xna.Platform.Graphics
             }
             else
             {
-                surfaceConfigs.Add(new SurfaceConfig() { Red = 8, Green = 8, Blue = 8, Alpha = 8, SampleBuffers = sampleBuffers, Samples = samples });
+                for (int s = samples; s > 1; s = s >> 1)
+                    surfaceConfigs.Add(new SurfaceConfig() { Red = 8, Green = 8, Blue = 8, Alpha = 8, SampleBuffers = sampleBuffers, Samples = s });
                 surfaceConfigs.Add(new SurfaceConfig() { Red = 8, Green = 8, Blue = 8, Alpha = 8 });
                 surfaceConfigs.Add(new SurfaceConfig() { Red = 5, Green = 6, Blue = 5 });
             }
