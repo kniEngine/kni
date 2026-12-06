@@ -164,10 +164,6 @@ namespace Microsoft.Xna.Platform
             {
                 maxMultiSampleCount = 4;
             }
-            else
-            {
-                maxMultiSampleCount = 1;
-            }
             selectedMultiSampleCount = maxMultiSampleCount;
 
             PresentationParameters pp = new PresentationParameters();
