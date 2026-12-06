@@ -161,6 +161,9 @@ namespace Microsoft.Xna.Platform.Graphics
             selectedDepthFormat = depthFormat;
             selectedMultiSampleCount = multiSampleCount;
 
+            if (multiSampleCount == 1)
+                multiSampleCount = 0;
+
             throw new NotImplementedException();
 
             return (format == selectedFormat) && (depthFormat == selectedDepthFormat) && (multiSampleCount == selectedMultiSampleCount);
