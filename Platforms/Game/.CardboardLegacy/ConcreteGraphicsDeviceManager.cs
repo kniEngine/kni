@@ -77,8 +77,8 @@ namespace Microsoft.Xna.Platform
         public override void CreateDevice()
         {
             GraphicsDeviceInformation gdi = this.PrepareDeviceInformation();
-            var pe = new PreparingDeviceSettingsEventArgs(gdi);
-            this.OnPreparingDeviceSettings(pe);
+            var deviceSettingsArgs = new PreparingDeviceSettingsEventArgs(gdi);
+            this.OnPreparingDeviceSettings(deviceSettingsArgs);
 
             this.GraphicsProfile = gdi.GraphicsProfile;
 
