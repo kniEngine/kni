@@ -151,9 +151,16 @@ namespace Microsoft.Xna.Platform
             gdi.Adapter = GraphicsAdapter.DefaultAdapter;
             gdi.GraphicsProfile = this.GraphicsProfile;
 
+            SurfaceFormat selectedFormat;
+            DepthFormat selectedDepthFormat;
+
+            //TODO: use gdi.Adapter.QueryBackBufferFormat(...) 
+            selectedFormat = this.PreferredBackBufferFormat;
+            selectedDepthFormat = this.PreferredDepthStencilFormat;
+
             PresentationParameters pp = new PresentationParameters();
-            pp.BackBufferFormat = this.PreferredBackBufferFormat;
-            pp.DepthStencilFormat = this.PreferredDepthStencilFormat;
+            pp.BackBufferFormat = selectedFormat;
+            pp.DepthStencilFormat = selectedDepthFormat;
             pp.MultiSampleCount = (this.PreferMultiSampling) ? 4 : 1;
             pp.BackBufferWidth = 800;
             pp.BackBufferHeight = 480;
