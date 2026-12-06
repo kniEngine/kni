@@ -170,8 +170,8 @@ namespace Microsoft.Xna.Platform
             pp.BackBufferFormat = selectedFormat;
             pp.DepthStencilFormat = selectedDepthFormat;
             pp.MultiSampleCount = selectedMultiSampleCount;
-            pp.BackBufferWidth = 800;
-            pp.BackBufferHeight = 480;
+            pp.BackBufferWidth = this.PreferredBackBufferWidth;
+            pp.BackBufferHeight = this.PreferredBackBufferHeight;
             pp.IsFullScreen = true; // force "full screen" as default on Android
             pp.DeviceWindowHandle = this.Game.Window.Handle;
 
