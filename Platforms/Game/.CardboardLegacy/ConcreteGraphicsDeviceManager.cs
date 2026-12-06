@@ -103,7 +103,6 @@ namespace Microsoft.Xna.Platform
             View surfaceView = androidGameWindow.GameView;
 
             pp.DisplayOrientation = base.Game.Window.CurrentOrientation;
-
             pp.BackBufferWidth = surfaceView.Width;
             pp.BackBufferHeight = surfaceView.Height;
 
@@ -132,8 +131,8 @@ namespace Microsoft.Xna.Platform
                 else
                     supported2 = (DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight);
             }
-            androidGameWindow.SetOrientation(currentOrientation, supported2);
 
+            androidGameWindow.SetOrientation(currentOrientation, supported2);
         }
 
         public override void ApplyChanges()
@@ -158,6 +157,7 @@ namespace Microsoft.Xna.Platform
                 else
                     supported = (DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight);
             }
+
             androidGameWindow.SetOrientation(base.Game.Window.CurrentOrientation, supported);
 
         }
