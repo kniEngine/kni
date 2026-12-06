@@ -90,7 +90,7 @@ namespace Microsoft.Xna.Platform
             pp.BackBufferWidth = surfaceView.Width;
             pp.BackBufferHeight = surfaceView.Height;
 
-            this.GraphicsDevice = new GraphicsDevice(GraphicsAdapter.DefaultAdapter, GraphicsProfile, this.PreferHalfPixelOffset, pp);
+            this.GraphicsDevice = new GraphicsDevice(GraphicsAdapter.DefaultAdapter, GraphicsProfile, this.PreferHalfPixelOffset, gdi.PresentationParameters);
 
             // ApplyChanges
             {
