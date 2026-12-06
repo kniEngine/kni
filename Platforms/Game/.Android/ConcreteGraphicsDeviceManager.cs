@@ -162,11 +162,7 @@ namespace Microsoft.Xna.Platform
             int maxMultiSampleCount = 0;
             if (this.PreferMultiSampling)
             {
-                maxMultiSampleCount = 4;
-            }
-            else
-            {
-                maxMultiSampleCount = 1;
+                maxMultiSampleCount = 32;
             }
             selectedMultiSampleCount = maxMultiSampleCount;
 
