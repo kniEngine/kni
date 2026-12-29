@@ -96,7 +96,10 @@ namespace Microsoft.Xna.Platform.Utilities
 
                     case OS.Linux:
                         {
-                            return "linux-x64";
+                            if (Environment.Is64BitProcess)
+                                return "linux-x64";
+                            else
+                                return "linux-x86";
                         }
 
                     case OS.MacOSX:
