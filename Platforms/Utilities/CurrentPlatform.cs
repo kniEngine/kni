@@ -134,7 +134,7 @@ namespace Microsoft.Xna.Platform.Utilities
                         }
                 }
 
-                return "unknown";
+                throw new NotSupportedException("Unsupported OS");
             }
         }
     }
