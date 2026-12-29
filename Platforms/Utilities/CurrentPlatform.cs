@@ -84,16 +84,28 @@ namespace Microsoft.Xna.Platform.Utilities
         {
             get
             {
-                if (CurrentPlatform.OS == OS.Windows && Environment.Is64BitProcess)
-                    return "win-x64";
-                else if (CurrentPlatform.OS == OS.Windows && !Environment.Is64BitProcess)
-                    return "win-x86";
-                else if (CurrentPlatform.OS == OS.Linux)
-                    return "linux-x64";
-                else if (CurrentPlatform.OS == OS.MacOSX)
-                    return "osx";
-                else
-                    return "unknown";
+                switch (CurrentPlatform.OS)
+                {
+                    case OS.Windows:
+                        {
+                            if (Environment.Is64BitProcess)
+                                return "win-x64";
+                            else
+                                return "win-x86";
+                        }
+
+                    case OS.Linux:
+                        {
+                            return "linux-x64";
+                        }
+
+                    case OS.MacOSX:
+                        {
+                            return "osx";
+                        }
+                }
+
+                return "unknown";
             }
         }
     }
