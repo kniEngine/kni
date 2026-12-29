@@ -96,6 +96,19 @@ namespace Microsoft.Xna.Platform.Utilities
 
                     case OS.Linux:
                         {
+#if NETSTANDARD2_0 || NET8_0_OR_GREATER
+                            switch (RuntimeInformation.ProcessArchitecture)
+                            {
+                                case Architecture.Arm64:
+                                    return "linux-arm64";
+                                case Architecture.Arm:
+                                    return "linux-arm";
+                                case Architecture.X64:
+                                    return "linux-x64";
+                                case Architecture.X86:
+                                    return "linux-x86";
+                            }
+#endif
                             if (Environment.Is64BitProcess)
                                 return "linux-x64";
                             else
