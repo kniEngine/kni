@@ -9,73 +9,70 @@ namespace Microsoft.Xna.Platform.Utilities
 {
     internal enum OS
     {
-        Windows,
-        Linux,
-        MacOSX,
-        Unknown
+        Windows = 0x0001,
+        Linux   = 0x0002,
+        MacOSX  = 0x0004,
+
+        Unknown = 0x4000_0000,
     }
 
     internal static class CurrentPlatform
     {
-        private static bool _init = false;
-        private static OS _os;
+        private static OS _os = default(OS);
 
         [DllImport("libc")]
         static extern int uname(IntPtr buf);
 
-        private static void Init()
+        private static OS InitializeOS()
         {
-            if (_init)
-                return;
-
-            var pid = Environment.OSVersion.Platform;
-
-            switch (pid)
+            switch (Environment.OSVersion.Platform)
             {
                 case PlatformID.Win32NT:
                 case PlatformID.Win32S:
                 case PlatformID.Win32Windows:
                 case PlatformID.WinCE:
-                    _os = OS.Windows;
-                    break;
+                    return OS.Windows;
+
                 case PlatformID.MacOSX:
-                    _os = OS.MacOSX;
-                    break;
+                    return OS.MacOSX;
+
                 case PlatformID.Unix:
-                    _os = OS.MacOSX;
-
-                    var buf = IntPtr.Zero;
-                    
-                    try
                     {
-                        buf = Marshal.AllocHGlobal(8192);
+                        OS os = OS.MacOSX;
 
-                        if (uname(buf) == 0 && Marshal.PtrToStringAnsi(buf) == "Linux")
-                            _os = OS.Linux;
-                    }
-                    catch
-                    {
-                    }
-                    finally
-                    {
-                        if (buf != IntPtr.Zero)
-                            Marshal.FreeHGlobal(buf);
+                        IntPtr buffer = IntPtr.Zero;
+                        try
+                        {
+                            buffer = Marshal.AllocHGlobal(8192);
+
+                            if (uname(buffer) == 0 && Marshal.PtrToStringAnsi(buffer) == "Linux")
+                                os = OS.Linux;
+                        }
+                        catch
+                        {
+                            /* ignore error */
+                        }
+                        finally
+                        {
+                            if (buffer != IntPtr.Zero)
+                                Marshal.FreeHGlobal(buffer);
+                        }
+
+                        return os;
                     }
 
-                    break;
                 default:
-                    _os = OS.Unknown;
-                    break;
+                    return OS.Unknown;
             }
-
-            _init = true;
         }
 
         public static OS OS
         {
             get
             {
-                Init();
+                if (_os == default(OS))
+                    _os = InitializeOS();
+
                 return _os;
             }
         }
